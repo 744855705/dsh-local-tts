@@ -1,14 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { PROVIDERS, isProviderId, providersOfLine, requiredBytesFor } from '../src/catalog.ts'
+import { PROVIDERS, RETIRED_PROVIDERS, isProviderId, providersOfLine, requiredBytesFor } from '../src/catalog.ts'
 import { registeredProviders } from '../src/index.ts'
 
 describe('the catalogue', () => {
-  it('registers eight voices, twice per model line except Kokoro', () => {
+  it('registers the offered voices, twice per model line except Kokoro', () => {
     expect(PROVIDERS).toHaveLength(8)
     expect(providersOfLine('qwen3-tts-1.7b')).toHaveLength(2)
     expect(providersOfLine('qwen3-tts-0.6b')).toHaveLength(2)
     expect(providersOfLine('cosyvoice3')).toHaveLength(2)
-    expect(providersOfLine('kokoro-82m')).toHaveLength(2)
+    // Retired, not deleted: the line keeps its entry but nothing offers it.
+    expect(providersOfLine('kokoro-82m')).toHaveLength(0)
+    expect(RETIRED_PROVIDERS.map(spec => spec.id)).toEqual(['local-kokoro-82m-cpu'])
   })
 
   it('gives every voice a distinct id and at least one weight file', () => {
@@ -32,7 +34,7 @@ describe('the catalogue', () => {
 
   it('honours the configured list as a second filter', () => {
     const shown = PROVIDERS.filter(spec => spec.device === 'gpu')
-    expect(registeredProviders(['local-kokoro-82m-cpu'], shown).map(spec => spec.id)).toEqual(['local-kokoro-82m-cpu'])
+    expect(registeredProviders(['local-qwen3-tts-0.6b-q8'], shown).map(spec => spec.id)).toEqual(['local-qwen3-tts-0.6b-q8'])
     expect(registeredProviders([], shown)).toHaveLength(shown.length)
   })
 })

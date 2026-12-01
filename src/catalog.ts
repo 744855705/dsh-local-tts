@@ -148,6 +148,18 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     clone: true,
     files: [{ name: 'cosyvoice3-q8_0.gguf', bytes: 2_257_658_336, role: 'model' }],
   },
+]
+
+/**
+ * Voices kept in the tree but no longer offered.
+ *
+ * Kokoro is a CPU-native family, and audio.cpp fixes its backend for the whole process — so it only
+ * runs when the runtime is started with `backend: cpu`, which the engine can do, but the machine
+ * that reported this had it fail even so. Kept rather than deleted so restoring it is a move back
+ * into {@link PROVIDERS}; nothing iterates this list, so its entries are never registered, never
+ * downloaded and never shown.
+ */
+export const RETIRED_PROVIDERS: readonly ProviderSpec[] = [
   {
     id: 'local-kokoro-82m-cpu', task: 'tts', family: 'kokoro_tts', line: 'kokoro-82m',
     precision: 'q8_0', device: 'cpu', label: 'Kokoro 82M Q8_0', languages: KOKORO_LANGUAGES,
@@ -159,7 +171,6 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     files: [{ name: 'kokoro-82m-q8_0.gguf', bytes: 189_550_976, role: 'model' }],
   },
 ]
-
 /**
  * One catalogue entry by id.
  * @param id - registered id.

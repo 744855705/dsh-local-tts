@@ -91,7 +91,7 @@ export interface ResolvedConfig extends Config {
 /** Validate deployment-varying choices at plugin activation. */
 export const Config = z.object({
   providers: z.array(z.string()).default([]),
-  defaultProvider: z.string().default('local-kokoro-82m-cpu'),
+  defaultProvider: z.string().default('local-qwen3-tts-0.6b-f16'),
   dataRoot: z.string().default(defaultDataRoot()),
   releaseBaseUrl: z.string().default(DEFAULT_RELEASE_BASE_URL),
   vramOverrideBytes: z.natural().default(0),
@@ -113,7 +113,7 @@ export const Config = z.object({
 export function resolveConfig(config: Config): ResolvedConfig {
   const unknown = config.providers.filter(id => !isProviderId(id))
   if (unknown.length > 0) throw new Error(`dsh-local-tts does not know the provider(s): ${unknown.join(', ')}`)
-  const defaultProvider = isProviderId(config.defaultProvider) ? config.defaultProvider : 'local-kokoro-82m-cpu'
+  const defaultProvider = isProviderId(config.defaultProvider) ? config.defaultProvider : 'local-qwen3-tts-0.6b-f16'
   return {
     ...config,
     dataRoot: resolve(expandHome(config.dataRoot, homedir())),

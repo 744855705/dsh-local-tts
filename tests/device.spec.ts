@@ -21,12 +21,12 @@ describe('the device filter', () => {
   it('drops a model the card cannot hold rather than showing it as broken', () => {
     const small: DeviceProfile = { ...desktop, vramBytes: 4 * 1024 ** 3 }
     const shown = shownProviders(small).map(spec => spec.id)
-    expect(shown).toContain('local-kokoro-82m-cpu')
+    expect(shown).toContain('local-qwen3-tts-0.6b-f16')
     expect(shown).not.toContain('local-qwen3-tts-1.7b-f16')
   })
 
-  it('keeps only the CPU voice when no card answers', () => {
-    expect(shownProviders(noCard).map(spec => spec.id)).toEqual(['local-kokoro-82m-cpu'])
+  it('offers nothing when no card answers and no CPU voice is published', () => {
+    expect(shownProviders(noCard).map(spec => spec.id)).toEqual([])
   })
 
   it('reserves a tenth of the device for the driver', () => {
