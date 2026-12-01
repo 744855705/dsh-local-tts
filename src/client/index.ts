@@ -387,7 +387,9 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
   const section = ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'local-tts',
-    order: 40,
+    // Immediately after 「语音输入」 (dsh-voice-anywhere, order 70): the two are the same story —
+    // one turns speech into text, the other text into speech — so the menu keeps them together.
+    order: 71,
     locale: NS,
     label: readNavLabel,
   }, LocalTtsSection as never))
