@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-tts",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "engines": {
     "dsh": ">=0.2.3-alpha.3 <=0.5.0"
@@ -33,24 +33,17 @@
     "./client": "./client/index.js"
   },
   "files": [
-    "lib/index.js",
-    "lib/types/**/*.js",
-    "lib/types/**/*.d.ts",
-    "lib/types/**/*.d.ts.map",
-    "lib/**/*.js.map",
-    "lib/typert.host.js",
-    "lib/typert.host.d.ts",
-    "lib/typert.remote-client.js",
-    "lib/typert.remote-client.d.ts",
-    "lib/typert.remote-client.d.ts.map",
-    "client",
+    "lib/**/*.js",
+    "lib/**/*.d.ts",
+    "client/**/*.js",
+    "scripts/*.sh",
     "runtime/assets.json",
     "cordis.patch.yml",
     "locale/*.json",
     "icon.svg",
     "docs",
+    "src/**/*.ts",
     "README.md",
-    "src",
     "LICENSE",
     "NOTICE",
     "THIRD_PARTY_NOTICES.md"
