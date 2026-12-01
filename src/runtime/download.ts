@@ -10,6 +10,7 @@ import { createReadStream, createWriteStream } from 'node:fs'
 import { open, rm, stat } from 'node:fs/promises'
 import type { IncomingMessage } from 'node:http'
 import { get as httpsGet } from 'node:https'
+import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { AssetPart, AssetRecord } from './assets.ts'
 
@@ -46,6 +47,18 @@ const MAX_SEGMENTS = 16
  * @param record - expected length and digest.
  * @returns true when both match.
  */
+/**
+ * Read several files as one stream, in order.
+ *
+ * Writing the join as one `pipeline` over this generator keeps a whole segment out of memory while
+ * giving the destination a single writer, so its listener count does not grow with the piece count.
+ * @param paths - files to concatenate, in order.
+ * @returns their bytes, one read stream at a time.
+ */
+async function* concatPieces(paths: readonly string[]): AsyncGenerator<Buffer> {
+  for (const path of paths) yield* createReadStream(path)
+}
+
 export async function verifyFile(path: string, record: AssetRecord): Promise<boolean> {
   const handle = await open(path, 'r').catch(() => undefined)
   if (handle === undefined) return false
@@ -163,13 +176,10 @@ async function downloadSegmented(url: string, destination: string, record: Asset
       await downloadSegment(url, piece, start, end, options, (bytes) => { report(index, bytes) })
     }))
     const out = createWriteStream(destination)
-    for (const piece of piecePaths) {
-      // Streamed, not read whole: a segment of a multi-gigabyte archive is hundreds of megabytes,
-      // and the join has no reason to hold one in memory. `pipeline` owns the drain bookkeeping; a
-      // hand-rolled write loop piles one error listener per backpressure stall onto `out`.
-      await pipeline(createReadStream(piece), out, { end: false })
-    }
-    await new Promise<void>((resolve, reject) => { out.end((error?: Error | null) => { if (error) reject(error); else resolve() }) })
+    // One pipeline over every piece, not one per piece: `pipeline(..., { end: false })` leaves its
+    // own listeners on `out` each time it runs, so a loop piles them up until Node reports a leak.
+    // The generator keeps the transfer streamed — no piece is ever held whole in memory.
+    await pipeline(Readable.from(concatPieces(piecePaths)), out)
   } finally {
     await Promise.all(piecePaths.map(async piece => await rm(piece, { force: true })))
   }
@@ -239,12 +249,7 @@ export async function downloadAsset(urlOf: (name: string) => string, destination
       passed += part.bytes
     }
     const out = createWriteStream(destination)
-    for (const piece of pieces) {
-      await pipeline(createReadStream(piece), out, { end: false })
-    }
-    // `end: false` leaves `out` open by design, so the join must close it explicitly:
-    // `finished(out)` alone waits for a finish event that never comes and hangs the install.
-    await new Promise<void>((resolve, reject) => { out.end((error?: Error | null) => { if (error) reject(error); else resolve() }) })
+    await pipeline(Readable.from(concatPieces(pieces)), out)
   } finally {
     await Promise.all(pieces.map(async piece => await rm(piece, { force: true })))
   }

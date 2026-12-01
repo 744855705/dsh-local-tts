@@ -6,6 +6,7 @@
  * releases, and apart from the controller so the Remote service stays a thin caller.
  */
 import { join } from 'node:path'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import type { Context } from '@deepseek-ai/cordis'
 import { PROVIDERS, findProvider, type ProviderSpec } from './catalog.ts'
 import { resolveConfig, type ResolvedConfig } from './config.ts'
@@ -36,29 +37,42 @@ function liveSelection(ctx: Context): string | undefined {
   }
 }
 
-/**
- * Serializes provider switches: two quick clicks must not interleave their profile writes, and a
- * failed write must not block the ones behind it. Same discipline as the default-model selection.
- */
-let switches: Promise<void> = Promise.resolve()
+/** Id our provider publishes when the speech service names none of ours. */
+const FALLBACK_SLOT = 'dsh-local-tts'
+
+/** File recording the model the user picked, so the choice survives a restart. */
+function selectionFile(dataRoot: string): string {
+  return join(dataRoot, 'selection.json')
+}
 
 /**
- * Point the speech service at one provider.
- *
- * `defaultProvider` is ordinary configuration, not a live field: `settings.update` refuses it
- * ("is not volatile") because the framework only hot-applies fields declared volatile. Changing it
- * is therefore a profile write plus the Loader reconciliation that follows — the same path the
- * default-model selection takes.
- * @param ctx - plugin context carrying the config editor.
- * @param providerId - provider that should speak next.
- * @returns after the write and reconciliation settle.
+ * The model picked last, when the file names one this machine still offers.
+ * @param dataRoot - plugin data root.
+ * @param specs - voices this activation offers.
+ * @returns its id, or undefined when there is no usable record.
  */
-async function switchDefaultProvider(ctx: Context, providerId: string): Promise<void> {
-  const editor = ctx.get('configEditor')
-  if (editor === undefined) throw new Error('dsh-local-tts needs an editable profile to switch voices')
-  const entry = editor.entries().find((row: { options: { id: string } }) => row.options.id === 'text-to-speech')
-  if (entry === undefined) throw new Error('dsh-local-tts cannot switch voices: no text-to-speech entry in this profile')
-  await editor.edit(entry, (current: Record<string, unknown>) => ({ ...current, defaultProvider: providerId }))
+async function readSelection(dataRoot: string, specs: readonly ProviderSpec[]): Promise<string | undefined> {
+  try {
+    const parsed: unknown = JSON.parse(await readFile(selectionFile(dataRoot), 'utf8'))
+    const id = (parsed as { provider?: unknown } | null)?.provider
+    return typeof id === 'string' && specs.some(spec => spec.id === id) ? id : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Record the picked model.
+ *
+ * Kept beside the weights rather than in plugin config: a config write is reconciled by the Loader,
+ * which would restart the speech service and this plugin on every switch.
+ * @param dataRoot - plugin data root.
+ * @param providerId - model that should speak next.
+ * @returns after the file is written.
+ */
+async function writeSelection(dataRoot: string, providerId: string): Promise<void> {
+  await mkdir(dataRoot, { recursive: true })
+  await writeFile(selectionFile(dataRoot), JSON.stringify({ provider: providerId, selectedAt: Date.now() }), 'utf8')
 }
 import { listReferences } from './voices.ts'
 
@@ -116,10 +130,16 @@ export async function activate(input: ActivationInput): Promise<Activation> {
   const { ctx, resolved, device, specs } = input
   const manifest = loadManifest(PACKAGE_ROOT)
   const preparers = new Map<string, Preparer>()
-  const providers = new Map<string, LocalProvider>()
   const listeners = new Set<() => void>()
   const registered: ReadonlySet<string> = new Set(specs.map(spec => spec.id))
   let referencesCache: ReferenceVoice[] = await references(resolved.dataRoot)
+  // The id the speech service looks for. Discovered once: its `defaultProvider` is ordinary config
+  // and cannot change live, so our one provider answers to whatever it already names.
+  const slot = liveSelection(ctx) ?? resolved.defaultProvider ?? FALLBACK_SLOT
+  let selectedId = await readSelection(resolved.dataRoot, specs)
+    ?? (specs.some(spec => spec.id === resolved.defaultProvider) ? resolved.defaultProvider : specs[0]?.id ?? '')
+  let active: LocalProvider | undefined
+  let release: (() => Promise<void>) | undefined
 
   /**
    * Checkpoints the engine can serve.
@@ -158,9 +178,8 @@ export async function activate(input: ActivationInput): Promise<Activation> {
     states: states(),
     registered,
     references: referencesCache,
-    // Read the live selection: after a switch the config this activation resolved from is stale,
-    // and the page must mark the provider that actually speaks.
-    selected: liveSelection(ctx) ?? resolved.defaultProvider,
+    // This activation's own selection: it is what the registered provider is serving.
+    selected: selectedId,
   })
 
   const context: PrepareContext = {
@@ -174,19 +193,39 @@ export async function activate(input: ActivationInput): Promise<Activation> {
     downloadTimeoutMs: resolved.downloadTimeoutMs,
     offline: resolved.offline,
   }
-  const releases: (() => Promise<void>)[] = []
   for (const spec of specs) {
     const preparer = new Preparer(spec, context)
     preparers.set(spec.id, preparer)
     preparer.subscribe(notify)
-    const provider = new LocalProvider(spec, { engine, preparer, references: async () => referencesCache, dataRoot: resolved.dataRoot })
-    await provider.refreshVoices(referencesCache)
-    providers.set(spec.id, provider)
-    releases.push(ctx.textToSpeech.register(provider))
     // A machine that already holds the weights answers at once; one that does not shows an
     // uninstalled voice instead of failing on the first sentence.
     await preparer.inspect()
   }
+
+  /**
+   * Publish the selected model as the single provider the speech service talks to.
+   *
+   * Replacing the registration is what makes a switch instant: the service's `defaultProvider` names
+   * `slot` either way, so nothing outside this plugin has to change.
+   * @returns after the registration is in force.
+   */
+  const publishActive = async (): Promise<void> => {
+    const spec = specs.find(candidate => candidate.id === selectedId)
+    const preparer = spec === undefined ? undefined : preparers.get(spec.id)
+    if (spec === undefined || preparer === undefined) return
+    const provider = new LocalProvider(spec, {
+      engine, preparer, dataRoot: resolved.dataRoot, id: slot,
+      report: (message) => { ctx.logger.error(message) },
+      references: async () => referencesCache,
+    })
+    await provider.refreshVoices(referencesCache)
+    const previous = release
+    // Withdraw first: the registry refuses a second provider under an id it already holds.
+    if (previous !== undefined) await previous()
+    release = ctx.textToSpeech.register(provider)
+    active = provider
+  }
+  await publishActive()
 
   const follow = async function* (signal: AbortSignal): AsyncIterable<VoiceCatalogView> {
     signal.throwIfAborted()
@@ -222,24 +261,28 @@ export async function activate(input: ActivationInput): Promise<Activation> {
       await preparers.get(providerId)?.cancel()
     },
     selectProvider: async (providerId) => {
-      // The speech service owns no runtime switch for its provider — it exposes only the volatile
-      // voice — so the choice has to be written where it is read from.
-      const pending = switches.then(async () => { await switchDefaultProvider(ctx, providerId) })
-      switches = pending.catch(() => {})
-      await pending
+      if (!specs.some(candidate => candidate.id === providerId)) {
+        throw new Error(`dsh-local-tts does not offer ${providerId} on this machine`)
+      }
+      await writeSelection(resolved.dataRoot, providerId)
+      selectedId = providerId
+      await publishActive()
+      notify()
     },
     setVoice: async (voice) => {
       await ctx.textToSpeech.configure({ voice })
     },
     notify: async () => {
       referencesCache = await references(resolved.dataRoot)
-      for (const provider of providers.values()) await provider.refreshVoices(referencesCache)
+      await active?.refreshVoices(referencesCache)
       notify()
     },
     dispose: async () => {
       listeners.clear()
       for (const preparer of preparers.values()) await preparer.cancel()
-      await Promise.allSettled(releases.map(async release => { await release() }))
+      if (release !== undefined) await release().catch(() => {})
+      release = undefined
+      active = undefined
       await engine.stop()
     },
   }

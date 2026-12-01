@@ -22,6 +22,15 @@ export interface ProviderDeps {
   readonly references: () => Promise<readonly ReferenceVoice[]>
   /** Plugin data root, which holds the recordings. */
   readonly dataRoot: string
+  /**
+   * Id this provider publishes, when it must answer to a fixed name.
+   *
+   * The speech service's `defaultProvider` is ordinary configuration and cannot change live, so the
+   * plugin publishes one provider under that name and moves it between checkpoints instead.
+   */
+  readonly id?: string | undefined
+  /** Reports a failure the synthesis contract can only classify, not explain. */
+  readonly report?: ((message: string) => void) | undefined
 }
 
 /**
@@ -51,7 +60,7 @@ export class LocalProvider implements SynthesisProvider {
 
   constructor(private readonly spec: ProviderSpec, private readonly deps: ProviderDeps) {
     this.info = {
-      id: spec.id as never,
+      id: (deps.id ?? spec.id) as never,
       name: spec.label,
       // Host-local on purpose: the read-aloud UI answers "who pays for this voice" from it.
       location: 'host-local',
@@ -93,6 +102,7 @@ export class LocalProvider implements SynthesisProvider {
   async *synthesize(input: { readonly text: string; readonly voice: string }, signal: AbortSignal): AsyncGenerator<Uint8Array> {
     signal.throwIfAborted()
     if (this.deps.preparer.snapshot().phase !== 'ready') {
+      this.deps.report?.(`dsh-local-tts: refusing to speak ${this.spec.id}, it is not installed`)
       throw new SpeechSynthesisError('service-unavailable', `dsh-local-tts voice ${this.spec.id} is not installed`)
     }
     const name = cloneName(input.voice)
@@ -109,6 +119,9 @@ export class LocalProvider implements SynthesisProvider {
       signal.throwIfAborted()
       if (error instanceof SpeechSynthesisError) throw error
       const reason = error instanceof Error ? error.message : String(error)
+      // The read-aloud UI shows one localized sentence for every failure, so the real cause has to
+      // reach the Host log or it is lost.
+      this.deps.report?.(`dsh-local-tts: ${this.spec.id} could not speak: ${reason}`)
       const rejected = /unknown .* voice id|no such voice|unsupported voice/iu.test(reason)
       throw new SpeechSynthesisError(rejected ? 'text-rejected' : 'service-error',
         `dsh-local-tts could not speak this text: ${reason}`, { cause: error })
