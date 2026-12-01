@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "files": {
+    "audio.cpp-source.zip": {
+      "sha256": "REPLACE_WITH_SHA256_OF_AUDIO_CPP_SOURCE_ZIP",
+      "bytes": 0
+    }
+  }
+}

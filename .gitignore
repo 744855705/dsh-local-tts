@@ -1,0 +1,6 @@
+# Local task records, downloaded weights and compiled runtimes never ship.
+.dsh/
+node_modules/
+*.log
+tsconfig.tsbuildinfo
+node_modules

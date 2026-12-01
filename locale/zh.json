@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "本地语音朗读",
+    "description": "用本机的 Qwen3-TTS、CosyVoice3 和 Kokoro 朗读回复；模型按需下载，推理后端只编译一份，所有音色共用。"
+  }
+}

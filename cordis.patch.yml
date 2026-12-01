@@ -1,0 +1,7 @@
+# The read-aloud row is inserted by @deepseek-ai/dsh-read-aloud-bundle; this bundle only adds
+# the local synthesis providers beside it. Point `defaultProvider` at one of the ids this
+# plugin registers to read replies with a local voice instead of the DeepSeek cloud.
+- insert:
+    - id: local-tts
+      name: dsh-local-tts
+      config: {}
