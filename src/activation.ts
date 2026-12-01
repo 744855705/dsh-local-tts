@@ -10,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import { PROVIDERS, findProvider, type ProviderSpec } from './catalog.ts'
 import { resolveConfig, type ResolvedConfig } from './config.ts'
 import { shownProviders, type DeviceProfile } from './device.ts'
-import { Engine } from './engine.ts'
+import { Engine, type ServerModel } from './engine.ts'
 import { Preparer, type PrepareContext } from './preparer.ts'
 import { LocalProvider } from './provider.ts'
 import { voiceCatalog } from './status.ts'
@@ -18,6 +18,7 @@ import type { PrepareState, ReferenceVoice, VoiceCatalogView } from './types.ts'
 import { PACKAGE_ROOT } from './package-root.ts'
 import { loadManifest } from './runtime/assets.ts'
 import { findRuntimeSync } from './runtime/build.ts'
+import { modelRoot } from './runtime/prepare.ts'
 
 /**
  * The provider the speech service is speaking with right now.
@@ -118,17 +119,33 @@ export async function activate(input: ActivationInput): Promise<Activation> {
   const providers = new Map<string, LocalProvider>()
   const listeners = new Set<() => void>()
   const registered: ReadonlySet<string> = new Set(specs.map(spec => spec.id))
-  const installed = new Map<string, string>()
   let referencesCache: ReferenceVoice[] = await references(resolved.dataRoot)
+
+  /**
+   * Checkpoints the engine can serve.
+   *
+   * Derived from each preparer's own state rather than a second record of completed preparations:
+   * `ready` already means `isInstalled()` returned true, so the page and the engine cannot disagree.
+   * Tracking completions separately used to leave this empty after a restart, when every model was
+   * already on disk and no preparation ran in this process.
+   * @returns one server model per installed voice.
+   */
+  const installedModels = (): ServerModel[] => [...preparers.values()].flatMap((preparer) => {
+    if (preparer.snapshot().phase !== 'ready') return []
+    const file = preparer.catalogue.files[0]
+    if (file === undefined) return []
+    return [{
+      id: preparer.id,
+      spec: preparer.catalogue,
+      path: join(modelRoot(resolved.dataRoot, preparer.catalogue.line), file.name),
+    }]
+  })
 
   const engine = new Engine({
     dataRoot: resolved.dataRoot,
     backend: device.backend,
     binary: runtimeBinary(resolved, device),
-    models: () => [...preparers.values()].flatMap((preparer) => {
-      const path = installed.get(preparer.id)
-      return path === undefined ? [] : [{ id: preparer.id, spec: preparer.catalogue, path }]
-    }),
+    models: installedModels,
     threads: resolved.synthesisThreads,
     idleTimeoutMs: resolved.idleTimeoutMs,
   })
@@ -159,9 +176,7 @@ export async function activate(input: ActivationInput): Promise<Activation> {
   }
   const releases: (() => Promise<void>)[] = []
   for (const spec of specs) {
-    const preparer = new Preparer(spec, context, {
-      onReady: (weights) => { const first = weights[0]; if (first !== undefined) installed.set(spec.id, first) },
-    })
+    const preparer = new Preparer(spec, context)
     preparers.set(spec.id, preparer)
     preparer.subscribe(notify)
     const provider = new LocalProvider(spec, { engine, preparer, references: async () => referencesCache, dataRoot: resolved.dataRoot })

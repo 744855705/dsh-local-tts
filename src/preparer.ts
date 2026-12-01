@@ -31,8 +31,13 @@ export interface PrepareContext {
 
 /** What the owner is told when a preparation finishes. */
 export interface PrepareSink {
-  /** Called once the weights are on disk and the runtime exists, so the provider can answer. */
-  readonly onReady: (weights: readonly string[]) => void
+  /**
+   * Called once the weights are on disk and the runtime exists.
+   *
+   * Optional on purpose: a caller that reads readiness from {@link snapshot} needs no notice, and a
+   * required hook invites a second, drifting record of what is installed.
+   */
+  readonly onReady?: ((weights: readonly string[]) => void) | undefined
 }
 
 const STEPS: readonly PrepareStep[] = [
@@ -71,7 +76,7 @@ export class Preparer {
   private task: { readonly abort: AbortController; readonly promise: Promise<void> } | undefined
 
   constructor(private readonly spec: ProviderSpec, private readonly context: PrepareContext,
-    private readonly sink: PrepareSink) {}
+    private readonly sink: PrepareSink = {}) {}
 
   /** Provider id this preparer installs. */
   get id(): string {
@@ -194,7 +199,7 @@ export class Preparer {
       await Promise.all([weightsTask, runtimeTask])
       if (root === undefined) return
       const weights = this.spec.files.map(file => join(root as string, file.name))
-      this.sink.onReady(weights)
+      this.sink.onReady?.(weights)
       this.publish({ phase: 'ready', steps: STEPS.map(step => ({ ...step, status: 'complete' })) })
     } catch (error) {
       if (signal.aborted) {
