@@ -18,6 +18,47 @@ import type { PrepareState, ReferenceVoice, VoiceCatalogView } from './types.ts'
 import { PACKAGE_ROOT } from './package-root.ts'
 import { loadManifest } from './runtime/assets.ts'
 import { findRuntimeSync } from './runtime/build.ts'
+
+/**
+ * The provider the speech service is speaking with right now.
+ * @param ctx - plugin context.
+ * @returns its id, or undefined when the service cannot say.
+ */
+function liveSelection(ctx: Context): string | undefined {
+  try {
+    const snapshot = (ctx.get('textToSpeech') as { snapshot?: () => { selected?: unknown } } | undefined)?.snapshot?.()
+    const selected = snapshot?.selected
+    return typeof selected === 'string' && selected.length > 0 ? selected : undefined
+  } catch {
+    // A service mid-restart is not an error the page should report; the fallback covers it.
+    return undefined
+  }
+}
+
+/**
+ * Serializes provider switches: two quick clicks must not interleave their profile writes, and a
+ * failed write must not block the ones behind it. Same discipline as the default-model selection.
+ */
+let switches: Promise<void> = Promise.resolve()
+
+/**
+ * Point the speech service at one provider.
+ *
+ * `defaultProvider` is ordinary configuration, not a live field: `settings.update` refuses it
+ * ("is not volatile") because the framework only hot-applies fields declared volatile. Changing it
+ * is therefore a profile write plus the Loader reconciliation that follows — the same path the
+ * default-model selection takes.
+ * @param ctx - plugin context carrying the config editor.
+ * @param providerId - provider that should speak next.
+ * @returns after the write and reconciliation settle.
+ */
+async function switchDefaultProvider(ctx: Context, providerId: string): Promise<void> {
+  const editor = ctx.get('configEditor')
+  if (editor === undefined) throw new Error('dsh-local-tts needs an editable profile to switch voices')
+  const entry = editor.entries().find((row: { options: { id: string } }) => row.options.id === 'text-to-speech')
+  if (entry === undefined) throw new Error('dsh-local-tts cannot switch voices: no text-to-speech entry in this profile')
+  await editor.edit(entry, (current: Record<string, unknown>) => ({ ...current, defaultProvider: providerId }))
+}
 import { listReferences } from './voices.ts'
 
 /** Everything one activation owns, so the disposer can settle exactly what it started. */
@@ -100,7 +141,9 @@ export async function activate(input: ActivationInput): Promise<Activation> {
     states: states(),
     registered,
     references: referencesCache,
-    selected: resolved.defaultProvider,
+    // Read the live selection: after a switch the config this activation resolved from is stale,
+    // and the page must mark the provider that actually speaks.
+    selected: liveSelection(ctx) ?? resolved.defaultProvider,
   })
 
   const context: PrepareContext = {
@@ -164,11 +207,11 @@ export async function activate(input: ActivationInput): Promise<Activation> {
       await preparers.get(providerId)?.cancel()
     },
     selectProvider: async (providerId) => {
-      // The read-aloud service reads `defaultProvider` from its own profile entry, so the switch is a
-      // settings write on that entry rather than a method on the speech service, which has none.
-      const settings = ctx.get('settings')
-      if (settings === undefined) throw new Error('dsh-local-tts needs the settings service to switch voices')
-      await settings.update('text-to-speech', { defaultProvider: providerId })
+      // The speech service owns no runtime switch for its provider — it exposes only the volatile
+      // voice — so the choice has to be written where it is read from.
+      const pending = switches.then(async () => { await switchDefaultProvider(ctx, providerId) })
+      switches = pending.catch(() => {})
+      await pending
     },
     setVoice: async (voice) => {
       await ctx.textToSpeech.configure({ voice })

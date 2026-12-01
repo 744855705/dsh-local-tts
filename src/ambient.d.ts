@@ -4,10 +4,30 @@
 // there would put its whole dependency tree beside the plugin. The declarations below describe only
 // the surfaces this package calls, and tsc never resolves anything else through it.
 declare module '@deepseek-ai/cordis' {
+  /** One configurable plugin row in the active profile. */
+  export interface ConfigEntry {
+    readonly options: { readonly id: string }
+  }
+  /**
+   * Persistent profile configuration.
+   *
+   * `edit` writes ordinary fields and lets the Loader reconcile the plugin; it is the only way to
+   * change a field that is not declared volatile.
+   */
+  export interface ConfigEditor {
+    entries(): readonly ConfigEntry[]
+    edit(entry: ConfigEntry, change: (current: Record<string, unknown>, inherited: Record<string, unknown>) => Record<string, unknown>): Promise<void>
+  }
+  /** Live settings, restricted to fields the schema declares volatile. */
+  export interface Settings {
+    update(namespace: string, patch: object, expectedRevision?: number): Promise<void>
+  }
   export interface Context {
     readonly logger: { info(message: string): void; warn(message: string): void; error(message: string): void }
     readonly textToSpeech: { register(provider: unknown): () => Promise<void>; configure(patch: { readonly voice: string }): Promise<void> }
-    get(name: string): { update(namespace: string, patch: object, expectedRevision?: number): Promise<void> } | undefined
+    get(name: 'configEditor'): ConfigEditor | undefined
+    get(name: 'settings'): Settings | undefined
+    get(name: string): unknown
     effect(execute: () => unknown, label?: string): unknown
   }
 }
