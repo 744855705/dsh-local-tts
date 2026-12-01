@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-tts",
-  "version": "0.2.3-alpha.3.1",
+  "version": "0.2.3-alpha.3.2",
   "private": true,
   "engines": {
     "dsh": ">=0.2.3-alpha.3 <=0.5.0"
@@ -79,7 +79,9 @@
     "client": {
       "platform": "web",
       "inject": [],
-      "external": []
+      "external": [
+        "react"
+      ]
     }
   },
   "dshLocalTts": {
