@@ -1,9 +1,13 @@
 {
   "version": 1,
   "files": {
-    "audio.cpp-source.zip": {
-      "sha256": "REPLACE_WITH_SHA256_OF_AUDIO_CPP_SOURCE_ZIP",
-      "bytes": 0
-    }
+    "cosyvoice3-f32.tar.zst": { "sha256": "f73fd664289b5c1387005933db040510abe2acec3243f89d7911039591f976ae", "bytes": 5466833730 },
+    "cosyvoice3-q8_0.tar.zst": { "sha256": "1d146380841dae70883de61ce1c1a41c8a5e70704fc675fb013fe332e6e83440", "bytes": 2072520398 },
+    "kokoro-82m-q8.tar.zst": { "sha256": "d89c777c41fad530e097a6575ac43ba4d0746784f889dddd61483a45aae15188", "bytes": 155048104 },
+    "qwen3-tts-0.6b-f16.tar.zst": { "sha256": "041104f20742163e519f34c2601cd4936c008479a2ea8fdec9a6d23ff0a46d7e", "bytes": 1673183830 },
+    "qwen3-tts-0.6b-q8_0.tar.zst": { "sha256": "f87dabf011f6e4d2cff9562a402e0d2c55864e2c11f0db7b996a4207842242e5", "bytes": 1481864341 },
+    "qwen3-tts-1.7b-f16.tar.zst": { "sha256": "c0f932ecc120cca65d448f712374e2fce87b1464c0271365b6a2f4fd68554dd7", "bytes": 3252095403 },
+    "qwen3-tts-1.7b-q8_0.tar.zst": { "sha256": "1078bb83a69333df64874f28f87711d15db134589daac5bf0958e2f2f179da63", "bytes": 2531620377 },
+    "audio.cpp-source.zip": { "sha256": "59928b7fd13b0675d1480500b49ef87469538ddced995e2751f7fc56080a3c05", "bytes": 123335189 }
   }
 }

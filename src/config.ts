@@ -6,7 +6,7 @@ import { isProviderId, type ProviderId } from './catalog.ts'
 import { MAX_TIMER_DELAY_MS } from './deadlines.ts'
 
 /** Release channel the publisher fills in once the archives exist. */
-export const DEFAULT_RELEASE_BASE_URL = 'https://github.com/REPLACE_ME/dsh-local-tts/releases/download/models-v1'
+export const DEFAULT_RELEASE_BASE_URL = 'https://github.com/744855705/dsh-local-tts/releases/download/models-v1'
 
 /** Expand a leading `~` against the operating-system home. */
 function expandHome(value: string, home: string): string {

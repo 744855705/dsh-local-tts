@@ -19,12 +19,13 @@
     "allowImportingTsExtensions": true,
     "rewriteRelativeImportExtensions": true,
     "verbatimModuleSyntax": false,
-    "declaration": true,
-    "sourceMap": true,
+    "declaration": false,
+    "sourceMap": false,
     "skipLibCheck": true,
     "outDir": "lib",
     "rootDir": "src",
-    "emitDeclarationOnly": true
+    "declarationMap": false,
+    "composite": false
   },
   "include": [
     "src",
