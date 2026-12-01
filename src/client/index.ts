@@ -349,12 +349,32 @@ function LocalTtsSection(): unknown {
 export async function apply(ctx: Context): Promise<() => Promise<void>> {
   sectionContext = ctx
   const unmount = await ctx.remote.$mount(localTtsRemote)
+  // Registered in the plugin body rather than inside an effect: the section is the reason the
+  // client half exists, and a section that only appears once some other service wakes up is a
+  // section the user reports as missing.
   const section = ctx.slots.inject('settings.section', () => ctx.slots.register({
     name: 'settings.section',
     id: 'local-tts',
     order: 40,
     locale: NS,
-    label: () => translator(undefined)('nav'),
+    label: readNavLabel,
   }, LocalTtsSection as never))
-  return async () => { await section.dispose(); await unmount() }
+  ctx.effect(() => async () => { await section.dispose() }, 'dsh-local-tts: settings section')
+  return async () => { await unmount() }
+}
+
+/**
+ * Read the sidebar label in the user's language.
+ *
+ * The locale service is optional here: a page that cannot read it still shows its own text, so a
+ * missing service must not cost the entry.
+ * @returns the label for this section in the settings navigation.
+ */
+function readNavLabel(): string {
+  try {
+    const locale = sectionContext?.locale as { getSnapshot?: () => { language?: string } } | undefined
+    return translator(locale?.getSnapshot?.())('nav')
+  } catch {
+    return ZH.nav
+  }
 }

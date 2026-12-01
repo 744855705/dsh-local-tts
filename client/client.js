@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
-    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T14:56:50.171Z"};
+    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T15:00:05.528Z"};
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -20844,12 +20844,29 @@ async function apply(ctx) {
 		id: "local-tts",
 		order: 40,
 		locale: NS,
-		label: () => translator(void 0)("nav")
+		label: readNavLabel
 	}, LocalTtsSection));
-	return async () => {
+	ctx.effect(() => async () => {
 		await section.dispose();
+	}, "dsh-local-tts: settings section");
+	return async () => {
 		await unmount();
 	};
+}
+/**
+* Read the sidebar label in the user's language.
+*
+* The locale service is optional here: a page that cannot read it still shows its own text, so a
+* missing service must not cost the entry.
+* @returns the label for this section in the settings navigation.
+*/
+function readNavLabel() {
+	try {
+		const locale = sectionContext?.locale;
+		return translator(locale?.getSnapshot?.())("nav");
+	} catch {
+		return ZH.nav;
+	}
 }
 //#endregion
 exports.apply = apply;
