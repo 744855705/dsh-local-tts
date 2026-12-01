@@ -57,11 +57,14 @@ async function freePort(): Promise<number> {
  * One entry per registered provider rather than per model line: two precisions of one checkpoint are
  * two files, and the server takes them as two ids that different providers route to.
  * @param options - installed models and backend.
+ * @param port - loopback port the process must bind; the server defaults to 8080 when it is absent,
+ * which no caller here wants because the port is picked per launch.
  * @returns the JSON object written next to the runtime.
  */
-export function serverConfig(options: EngineOptions): Record<string, unknown> {
+export function serverConfig(options: EngineOptions, port: number): Record<string, unknown> {
   return {
     host: '127.0.0.1',
+    port,
     backend: options.backend,
     threads: options.threads,
     lazy_load: true,
@@ -143,7 +146,7 @@ export class Engine {
     await mkdir(root, { recursive: true })
     const port = await freePort()
     const configPath = join(root, `server-${port}.json`)
-    await writeFile(configPath, JSON.stringify(serverConfig(this.options), null, 2))
+    await writeFile(configPath, JSON.stringify(serverConfig(this.options, port), null, 2))
     const log = createWriteStream(join(root, `server-${port}.log`), { flags: 'a' })
     const child = spawn(this.options.binary, ['--config', configPath, '--no-ui'], {
       stdio: ['ignore', 'pipe', 'pipe'],
