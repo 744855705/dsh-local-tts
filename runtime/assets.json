@@ -1,7 +1,7 @@
 {
   "version": 1,
   "files": {
-    "cosyvoice3-q8_0.tar.zst": { "sha256": "1d146380841dae70883de61ce1c1a41c8a5e70704fc675fb013fe332e6e83440", "bytes": 2072520398, "parts": [{ "name": "cosyvoice3-q8_0.tar.zst.part00.bin", "sha256": "62c3cef619efc8e735e3644a94afce3e6d42096ca88e1c7a1d22a9e47bae95b8", "bytes": 1932735283 }, { "name": "cosyvoice3-q8_0.tar.zst.part01.bin", "sha256": "edfb1cb59da295ff7e127324c8ff5bcbbd4d79d58d7c2c1570e7e68c1ecdc1bf", "bytes": 139785115 }] },
+    "cosyvoice3-q8_0.tar.zst": { "sha256": "1d146380841dae70883de61ce1c1a41c8a5e70704fc675fb013fe332e6e83440", "bytes": 2072520398 },
     "kokoro-82m-q8.tar.zst": { "sha256": "d89c777c41fad530e097a6575ac43ba4d0746784f889dddd61483a45aae15188", "bytes": 155048104 },
     "qwen3-tts-0.6b-f16.tar.zst": { "sha256": "041104f20742163e519f34c2601cd4936c008479a2ea8fdec9a6d23ff0a46d7e", "bytes": 1673183830 },
     "qwen3-tts-0.6b-q8_0.tar.zst": { "sha256": "f87dabf011f6e4d2cff9562a402e0d2c55864e2c11f0db7b996a4207842242e5", "bytes": 1481864341 },
