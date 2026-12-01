@@ -7,7 +7,7 @@
  * doing the same work. Every provider of one model line shares this work through {@link acquire}.
  */
 import { access, mkdir, rm, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import type { ProviderSpec } from '../catalog.ts'
 import { assetFor, assetUrl, type AssetManifest } from './assets.ts'
 import { extractTarZst } from './archive.ts'
@@ -100,7 +100,10 @@ export async function acquire(input: AcquireInput): Promise<string> {
   input.onProgress?.({ phase: 'extract', completedBytes: record.bytes, totalBytes: record.bytes })
   try {
     await rm(root, { recursive: true, force: true })
-    await extractTarZst(target, root)
+    // Every archive carries a top-level directory named after its model line, so the expansion
+    // belongs one level up: unpacking into `root` would nest the archive's own `kokoro-82m/`
+    // inside `models/kokoro-82m/` and leave the expected file a directory too deep.
+    await extractTarZst(target, dirname(root))
   } finally {
     await rm(target, { force: true })
   }
