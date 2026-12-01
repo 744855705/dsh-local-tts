@@ -9,6 +9,7 @@
 import { SpeechSynthesisError } from '@deepseek-ai/dsh-text-to-speech'
 import type { SynthesisAvailability, SynthesisProvider, SynthesisProviderInfo } from '@deepseek-ai/dsh-text-to-speech/types'
 import type { ProviderSpec } from './catalog.ts'
+import type { Backend } from './device.ts'
 import type { Engine } from './engine.ts'
 import type { Preparer } from './preparer.ts'
 import { availabilityOf } from './availability.ts'
@@ -22,6 +23,13 @@ export interface ProviderDeps {
   readonly references: () => Promise<readonly ReferenceVoice[]>
   /** Plugin data root, which holds the recordings. */
   readonly dataRoot: string
+  /**
+   * Backend this machine's compiled runtime targets.
+   *
+   * A checkpoint declared `cpu` runs on the CPU backend instead: audio.cpp fixes its backend for the
+   * whole process, and the CPU-native families refuse a device backend outright.
+   */
+  readonly backend: Backend
   /**
    * Id this provider publishes, when it must answer to a fixed name.
    *
@@ -109,7 +117,10 @@ export class LocalProvider implements SynthesisProvider {
     const reference = name === undefined ? undefined : await loadReference(this.deps.dataRoot, name)
     const voice = reference === undefined ? input.voice : this.spec.voices[0] ?? input.voice
     try {
-      await this.deps.engine.start({ restartIfModelsChanged: true })
+      await this.deps.engine.start({
+        backend: this.spec.device === 'cpu' ? 'cpu' : this.deps.backend,
+        restartIfModelsChanged: true,
+      })
       yield* this.deps.engine.synthesize(this.spec.id, {
         text: input.text,
         voice,

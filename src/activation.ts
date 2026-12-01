@@ -163,7 +163,6 @@ export async function activate(input: ActivationInput): Promise<Activation> {
 
   const engine = new Engine({
     dataRoot: resolved.dataRoot,
-    backend: device.backend,
     binary: runtimeBinary(resolved, device),
     models: installedModels,
     threads: resolved.synthesisThreads,
@@ -214,7 +213,7 @@ export async function activate(input: ActivationInput): Promise<Activation> {
     const preparer = spec === undefined ? undefined : preparers.get(spec.id)
     if (spec === undefined || preparer === undefined) return
     const provider = new LocalProvider(spec, {
-      engine, preparer, dataRoot: resolved.dataRoot, id: slot,
+      engine, preparer, dataRoot: resolved.dataRoot, id: slot, backend: device.backend,
       report: (message) => { ctx.logger.error(message) },
       references: async () => referencesCache,
     })

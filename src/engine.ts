@@ -26,7 +26,6 @@ export interface ServerModel {
 /** What the server needs to start and to keep running. */
 export interface EngineOptions {
   readonly dataRoot: string
-  readonly backend: Backend
   readonly binary: string
   /** Installed checkpoints, read at every start so a voice prepared later is served after a restart. */
   readonly models: () => readonly ServerModel[]
@@ -59,13 +58,14 @@ async function freePort(): Promise<number> {
  * @param options - installed models and backend.
  * @param port - loopback port the process must bind; the server defaults to 8080 when it is absent,
  * which no caller here wants because the port is picked per launch.
+ * @param backend - backend this process runs on; fixed for the process, so it is chosen per start.
  * @returns the JSON object written next to the runtime.
  */
-export function serverConfig(options: EngineOptions, port: number): Record<string, unknown> {
+export function serverConfig(options: EngineOptions, port: number, backend: Backend): Record<string, unknown> {
   return {
     host: '127.0.0.1',
     port,
-    backend: options.backend,
+    backend,
     threads: options.threads,
     lazy_load: true,
     max_loaded_models: 1,
@@ -95,6 +95,13 @@ export class Engine {
   private readonly options: EngineOptions
   /** Ids the running process was configured with, so a later install can be noticed. */
   private readonly startedWith = new Set<string>()
+  /**
+   * Backend the running process was started with.
+   *
+   * The runtime fixes its backend for the whole process, so a CPU-native model and a GPU model
+   * cannot share one: the process is replaced when the needed backend changes.
+   */
+  private backend: Backend | undefined
 
   constructor(options: EngineOptions) {
     this.options = options
@@ -119,13 +126,14 @@ export class Engine {
    * is served without the user having to reload the plugin.
    * @returns after `/health` answers.
    */
-  async start(options: { readonly restartIfModelsChanged?: boolean } = {}): Promise<void> {
+  async start(options: { readonly backend: Backend, readonly restartIfModelsChanged?: boolean }): Promise<void> {
     if (this.running && this.port !== undefined) {
-      if (options.restartIfModelsChanged !== true || this.servesEveryModel()) return
+      const backendMatches = this.backend === options.backend
+      if (backendMatches && (options.restartIfModelsChanged !== true || this.servesEveryModel())) return
       await this.stop()
     }
     if (this.starting === undefined) {
-      this.starting = this.launch().finally(() => { this.starting = undefined })
+      this.starting = this.launch(options.backend).finally(() => { this.starting = undefined })
     }
     await this.starting
   }
@@ -137,7 +145,7 @@ export class Engine {
   }
 
   /** Spawn the process, wait for `/health`, and keep its log for diagnostics. */
-  private async launch(): Promise<void> {
+  private async launch(backend: Backend): Promise<void> {
     const models = this.options.models()
     // The server refuses a config without a models array, so an install with nothing prepared yet
     // must not be started at all: the provider that got here would fail on the first request anyway.
@@ -146,7 +154,7 @@ export class Engine {
     await mkdir(root, { recursive: true })
     const port = await freePort()
     const configPath = join(root, `server-${port}.json`)
-    await writeFile(configPath, JSON.stringify(serverConfig(this.options, port), null, 2))
+    await writeFile(configPath, JSON.stringify(serverConfig(this.options, port, backend), null, 2))
     const log = createWriteStream(join(root, `server-${port}.log`), { flags: 'a' })
     const child = spawn(this.options.binary, ['--config', configPath, '--no-ui'], {
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -156,6 +164,7 @@ export class Engine {
     child.stderr?.pipe(log)
     this.child = child
     this.port = port
+    this.backend = backend
     this.startedWith.clear()
     for (const model of models) this.startedWith.add(model.id)
     const failed = new Promise<never>((_resolve, reject) => {

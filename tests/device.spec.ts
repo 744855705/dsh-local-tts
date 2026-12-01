@@ -21,7 +21,7 @@ describe('the device filter', () => {
   it('drops a model the card cannot hold rather than showing it as broken', () => {
     const small: DeviceProfile = { ...desktop, vramBytes: 4 * 1024 ** 3 }
     const shown = shownProviders(small).map(spec => spec.id)
-    expect(shown).toContain('local-kokoro-82m-q8')
+    expect(shown).toContain('local-kokoro-82m-cpu')
     expect(shown).not.toContain('local-qwen3-tts-1.7b-f16')
   })
 

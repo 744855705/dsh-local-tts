@@ -32,7 +32,7 @@ describe('the catalogue', () => {
 
   it('honours the configured list as a second filter', () => {
     const shown = PROVIDERS.filter(spec => spec.device === 'gpu')
-    expect(registeredProviders(['local-kokoro-82m-q8'], shown).map(spec => spec.id)).toEqual(['local-kokoro-82m-q8'])
+    expect(registeredProviders(['local-kokoro-82m-cpu'], shown).map(spec => spec.id)).toEqual(['local-kokoro-82m-cpu'])
     expect(registeredProviders([], shown)).toHaveLength(shown.length)
   })
 })

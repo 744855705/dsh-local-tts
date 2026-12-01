@@ -14,7 +14,6 @@ export type ProviderId =
   | 'local-qwen3-tts-0.6b-f16'
   | 'local-qwen3-tts-0.6b-q8'
   | 'local-cosyvoice3-q8'
-  | 'local-kokoro-82m-q8'
   | 'local-kokoro-82m-cpu'
 
 /** audio.cpp family that loads one entry; the server dispatches on this name. */
@@ -150,18 +149,8 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     files: [{ name: 'cosyvoice3-q8_0.gguf', bytes: 2_257_658_336, role: 'model' }],
   },
   {
-    id: 'local-kokoro-82m-q8', task: 'tts', family: 'kokoro_tts', line: 'kokoro-82m',
-    precision: 'q8_0', device: 'gpu', label: 'Kokoro 82M Q8_0', languages: KOKORO_LANGUAGES,
-    voices: KOKORO_VOICES, sampleRate: 24_000, maxCharacters: MAX_CHARACTERS,
-    requiredBytes: requiredBytesFor(189_550_976), downloadBytes: 189_550_976,
-    platforms: ['desktop', 'android'],
-    clone: false,
-    archive: 'kokoro-82m-q8.tar.zst',
-    files: [{ name: 'kokoro-82m-q8_0.gguf', bytes: 189_550_976, role: 'model' }],
-  },
-  {
     id: 'local-kokoro-82m-cpu', task: 'tts', family: 'kokoro_tts', line: 'kokoro-82m',
-    precision: 'q8_0', device: 'cpu', label: 'Kokoro 82M Q8_0 (CPU)', languages: KOKORO_LANGUAGES,
+    precision: 'q8_0', device: 'cpu', label: 'Kokoro 82M Q8_0', languages: KOKORO_LANGUAGES,
     voices: KOKORO_VOICES, sampleRate: 24_000, maxCharacters: MAX_CHARACTERS,
     requiredBytes: 0, downloadBytes: 189_550_976,
     platforms: ['desktop'],
