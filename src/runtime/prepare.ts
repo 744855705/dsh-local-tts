@@ -43,7 +43,7 @@ export async function isInstalled(root: string, spec: ProviderSpec): Promise<boo
  * @returns archive name inside the manifest.
  */
 export function archiveOf(spec: ProviderSpec): string {
-  return `${spec.line}-${spec.precision}.tar.zst`
+  return spec.archive ?? `${spec.line}-${spec.precision}.tar.zst`
 }
 
 /** What a preparation reports. */

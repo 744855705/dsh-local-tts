@@ -37,6 +37,12 @@ export interface ProviderSpec {
   /** Model line shared by every precision of one checkpoint; the install directory is keyed by it. */
   readonly line: string
   readonly precision: Precision
+  /**
+   * Release archive that carries this entry's weights, when the published name departs from
+   * `<line>-<precision>.tar.zst`. Only Kokoro does: its archive was published before the
+   * precision was spelled `q8_0`, and renaming a released asset would break every install.
+   */
+  readonly archive?: string
   readonly device: DeviceKind
   readonly label: string
   /** Languages the model speaks, shown in the settings page only. */
@@ -150,6 +156,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     requiredBytes: requiredBytesFor(189_550_976), downloadBytes: 189_550_976,
     platforms: ['desktop', 'android'],
     clone: false,
+    archive: 'kokoro-82m-q8.tar.zst',
     files: [{ name: 'kokoro-82m-q8_0.gguf', bytes: 189_550_976, role: 'model' }],
   },
   {
@@ -159,6 +166,7 @@ export const PROVIDERS: readonly ProviderSpec[] = [
     requiredBytes: 0, downloadBytes: 189_550_976,
     platforms: ['desktop'],
     clone: false,
+    archive: 'kokoro-82m-q8.tar.zst',
     files: [{ name: 'kokoro-82m-q8_0.gguf', bytes: 189_550_976, role: 'model' }],
   },
 ]
