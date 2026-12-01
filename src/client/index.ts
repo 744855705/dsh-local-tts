@@ -342,6 +342,14 @@ function LocalTtsSection(): unknown {
 }
 
 /**
+ * Services the browser half reaches through `ctx`. `remote` publishes the Host methods and
+ * `slots` carries the section; Cordis refuses both property reads unless they are declared here.
+ * `locale` is deliberately absent: the label falls back without it, and a required service that
+ * may be missing would cost the entry.
+ */
+export const inject = ['remote', 'slots']
+
+/**
  * Mount the Remote contribution, then draw the settings section.
  * @param ctx - client plugin context.
  * @returns disposer joining the section and the Remote.

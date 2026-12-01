@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
-    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T16:11:43.469Z"};
+    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T16:31:22.845Z"};
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -20832,6 +20832,13 @@ function LocalTtsSection() {
 	});
 }
 /**
+* Services the browser half reaches through `ctx`. `remote` publishes the Host methods and
+* `slots` carries the section; Cordis refuses both property reads unless they are declared here.
+* `locale` is deliberately absent: the label falls back without it, and a required service that
+* may be missing would cost the entry.
+*/
+const inject = ["remote", "slots"];
+/**
 * Mount the Remote contribution, then draw the settings section.
 * @param ctx - client plugin context.
 * @returns disposer joining the section and the Remote.
@@ -20870,6 +20877,7 @@ function readNavLabel() {
 }
 //#endregion
 exports.apply = apply;
+exports.inject = inject;
 
     module.exports.__build = __build;
     return module.exports;
