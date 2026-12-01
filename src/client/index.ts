@@ -9,6 +9,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
+import type { PrepareStep } from '../types.ts'
 import { createElement as h, useCallback, useEffect, useState } from 'react'
 import localTtsRemote from 'dsh-local-tts-remote'
 
@@ -54,6 +55,8 @@ const ZH = {
   'step.complete': '完成',
   'step.failed': '失败',
   'step.cancelled': '已取消',
+  'step.download': '下载源码包',
+  'step.compile': '编译推理后端',
   'voice': '默认音色',
   'references': '参考声音',
   'references.hint': '上传一段 3–30 秒的录音，支持参考声音的模型就能用它朗读。所有模型共用这些录音。',
@@ -97,6 +100,8 @@ const EN = {
   'step.complete': 'Done',
   'step.failed': 'Failed',
   'step.cancelled': 'Cancelled',
+  'step.download': 'Download runtime source',
+  'step.compile': 'Compile runtime',
   'voice': 'Default voice',
   'references': 'Reference recordings',
   'references.hint': 'Upload 3–30 seconds of speech; models that accept a reference can then read with it. Every model shares these recordings.',
@@ -149,6 +154,19 @@ function toneOf(row) {
   return 'idle'
 }
 
+/** Bytes of one step as a short label, or null when the step carries none. */
+function bytesOf(step: PrepareStep): string | null {
+  if (step.totalBytes === undefined) {
+    return step.completedBytes === undefined ? null : (step.completedBytes / 1e6).toFixed(1) + ' MB'
+  }
+  return ((step.completedBytes ?? 0) / 1e6).toFixed(1) + ' / ' + (step.totalBytes / 1e6).toFixed(1) + ' MB'
+}
+
+/** Human label for the sub-operation a step reports. */
+function noteOf(note: string, t: (key: string) => string): string {
+  return t('step.' + note)
+}
+
 function statusOf(row, t) {
   if (!row.runnable) return row.reason ?? t('refused.label')
   const phase = row.state?.phase
@@ -161,16 +179,22 @@ function statusOf(row, t) {
 function StepList({ row, t }) {
   const steps = row.state?.steps
   if (!Array.isArray(steps) || steps.length === 0) return null
-  const state = row.state
-  return h('ol', { style: styles.steps }, steps.map((step) => h('li', { key: step.kind, style: { display: 'flex', gap: 8 } },
-    h('span', { style: styles.meta }, t('step.' + step.kind)),
-    h('span', { style: styles.meta }, t('step.' + step.status)),
-    step.kind === 'model' && state.phase === 'downloading'
-      ? h('span', { style: styles.meta }, ((state.completedBytes ?? 0) / 1e6).toFixed(1) + ' / ' + ((state.totalBytes ?? 0) / 1e6).toFixed(1) + ' MB')
-      : null,
-    step.kind === 'model' && state.phase === 'downloading' && state.totalBytes
-      ? h('progress', { style: styles.progress, value: state.completedBytes, max: state.totalBytes })
-      : null)))
+  // The weights and the runtime source download at the same time, so each step draws its own bar
+  // from its own bytes; a phase-level total could only describe one of them.
+  return h('ol', { style: styles.steps }, steps.map((step: PrepareStep) => {
+    const bytes = bytesOf(step)
+    return h('li', { key: step.kind, style: { display: 'grid', gap: 3 } },
+      h('div', { style: { display: 'flex', gap: 8, alignItems: 'center' } },
+        h('span', { style: styles.meta, 'aria-hidden': true }, step.status === 'complete' ? '✓'
+          : step.status === 'failed' ? '✗' : step.status === 'running' ? '…' : '·'),
+        h('span', { style: styles.meta, color: step.status === 'complete' ? '#3fb950' : undefined }, t('step.' + step.kind)),
+        h('span', { style: styles.meta }, t('step.' + step.status)),
+        step.note === undefined ? null : h('span', { style: styles.meta }, noteOf(step.note, t)),
+        bytes === null ? null : h('span', { style: styles.meta }, bytes)),
+      step.status === 'running' && step.totalBytes !== undefined
+        ? h('progress', { style: styles.progress, value: step.completedBytes ?? 0, max: step.totalBytes })
+        : null)
+  }))
 }
 
 function VoiceSection({ catalog, t, onSelect, onInstall, onCancel, onSetVoice, busy, error }) {

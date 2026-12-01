@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
-    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T16:31:22.845Z"};
+    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T18:08:46.113Z"};
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -20421,6 +20421,8 @@ const ZH = {
 	"step.complete": "完成",
 	"step.failed": "失败",
 	"step.cancelled": "已取消",
+	"step.download": "下载源码包",
+	"step.compile": "编译推理后端",
 	"voice": "默认音色",
 	"references": "参考声音",
 	"references.hint": "上传一段 3–30 秒的录音，支持参考声音的模型就能用它朗读。所有模型共用这些录音。",
@@ -20464,6 +20466,8 @@ const EN = {
 	"step.complete": "Done",
 	"step.failed": "Failed",
 	"step.cancelled": "Cancelled",
+	"step.download": "Download runtime source",
+	"step.compile": "Compile runtime",
 	"voice": "Default voice",
 	"references": "Reference recordings",
 	"references.hint": "Upload 3–30 seconds of speech; models that accept a reference can then read with it. Every model shares these recordings.",
@@ -20570,6 +20574,15 @@ function toneOf(row) {
 	].includes(phase)) return "running";
 	return "idle";
 }
+/** Bytes of one step as a short label, or null when the step carries none. */
+function bytesOf(step) {
+	if (step.totalBytes === void 0) return step.completedBytes === void 0 ? null : (step.completedBytes / 1e6).toFixed(1) + " MB";
+	return ((step.completedBytes ?? 0) / 1e6).toFixed(1) + " / " + (step.totalBytes / 1e6).toFixed(1) + " MB";
+}
+/** Human label for the sub-operation a step reports. */
+function noteOf(note, t) {
+	return t("step." + note);
+}
 function statusOf(row, t) {
 	if (!row.runnable) return row.reason ?? t("refused.label");
 	const phase = row.state?.phase;
@@ -20587,18 +20600,30 @@ function statusOf(row, t) {
 function StepList({ row, t }) {
 	const steps = row.state?.steps;
 	if (!Array.isArray(steps) || steps.length === 0) return null;
-	const state = row.state;
-	return (0, react.createElement)("ol", { style: styles.steps }, steps.map((step) => (0, react.createElement)("li", {
-		key: step.kind,
-		style: {
+	return (0, react.createElement)("ol", { style: styles.steps }, steps.map((step) => {
+		const bytes = bytesOf(step);
+		return (0, react.createElement)("li", {
+			key: step.kind,
+			style: {
+				display: "grid",
+				gap: 3
+			}
+		}, (0, react.createElement)("div", { style: {
 			display: "flex",
-			gap: 8
-		}
-	}, (0, react.createElement)("span", { style: styles.meta }, t("step." + step.kind)), (0, react.createElement)("span", { style: styles.meta }, t("step." + step.status)), step.kind === "model" && state.phase === "downloading" ? (0, react.createElement)("span", { style: styles.meta }, ((state.completedBytes ?? 0) / 1e6).toFixed(1) + " / " + ((state.totalBytes ?? 0) / 1e6).toFixed(1) + " MB") : null, step.kind === "model" && state.phase === "downloading" && state.totalBytes ? (0, react.createElement)("progress", {
-		style: styles.progress,
-		value: state.completedBytes,
-		max: state.totalBytes
-	}) : null)));
+			gap: 8,
+			alignItems: "center"
+		} }, (0, react.createElement)("span", {
+			style: styles.meta,
+			"aria-hidden": true
+		}, step.status === "complete" ? "✓" : step.status === "failed" ? "✗" : step.status === "running" ? "…" : "·"), (0, react.createElement)("span", {
+			style: styles.meta,
+			color: step.status === "complete" ? "#3fb950" : void 0
+		}, t("step." + step.kind)), (0, react.createElement)("span", { style: styles.meta }, t("step." + step.status)), step.note === void 0 ? null : (0, react.createElement)("span", { style: styles.meta }, noteOf(step.note, t)), bytes === null ? null : (0, react.createElement)("span", { style: styles.meta }, bytes)), step.status === "running" && step.totalBytes !== void 0 ? (0, react.createElement)("progress", {
+			style: styles.progress,
+			value: step.completedBytes ?? 0,
+			max: step.totalBytes
+		}) : null);
+	}));
 }
 function VoiceSection({ catalog, t, onSelect, onInstall, onCancel, onSetVoice, busy, error }) {
 	const rows = catalog.voices ?? [];

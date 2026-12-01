@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Backend } from '../device.ts'
 import { RUNTIME_SOURCE_ARCHIVE, assetFor, assetUrl, type AssetManifest } from './assets.ts'
-import { downloadAsset } from './download.ts'
+import { downloadAsset, type DownloadProgress } from './download.ts'
 import { acquireLock, runtimeLockPath } from './lock.ts'
 import { inflateRawSync } from 'node:zlib'
 
@@ -108,25 +108,29 @@ export interface BuildInput {
   readonly signal: AbortSignal
   /** Reports a human-readable step so the settings page can show what is happening. */
   readonly onStep?: ((step: string) => void) | undefined
+  /** Reports bytes while the pinned source archive arrives, so the page can draw its own bar. */
+  readonly onBytes?: ((progress: DownloadProgress) => void) | undefined
 }
 
 /**
  * Ensure the shared runtime exists, compiling it when it does not.
  *
- * Everything after the source download runs under the lock: two providers preparing together must
- * not start two compilers over one build directory. The lock is also why the download happens
- * first — a waiter that has not finished downloading yet is not waiting on itself.
+ * The lock covers the source download as well as the compile: two providers preparing together
+ * must neither start two compilers over one build directory nor race on unpacking `runtime/src`
+ * (one would `rm` the tree the other is renaming into place). Nothing useful happens in the
+ * source download that a waiter could do in parallel, so waiting earlier costs nothing and the
+ * second caller reuses both the tree and the binary.
  * @param input - roots, backend, toolchain sizing and cancellation.
  * @returns the absolute path to `audiocpp_server`.
  */
 export async function ensureRuntime(input: BuildInput): Promise<string> {
   const existing = findRuntimeSync(input.dataRoot, input.backend)
   if (existing !== undefined && await isRunnableImage(existing)) return existing
-  await fetchSource(input)
   const release = await acquireLock(runtimeLockPath(input.dataRoot), `build ${input.backend}`, input.signal, input.waitMs)
   try {
     const fresh = findRuntimeSync(input.dataRoot, input.backend)
     if (fresh !== undefined && await isRunnableImage(fresh)) return fresh
+    await fetchSource(input)
     input.onStep?.('compile')
     await compile(input)
     const built = findRuntimeSync(input.dataRoot, input.backend)
@@ -155,7 +159,7 @@ async function fetchSource(input: BuildInput): Promise<void> {
   await mkdir(cache, { recursive: true })
   const archive = join(cache, RUNTIME_SOURCE_ARCHIVE)
   await downloadAsset((name) => assetUrl(input.baseUrl, input.manifest, name === '' ? RUNTIME_SOURCE_ARCHIVE : name), archive, record, {
-    signal: input.signal, segments: input.downloadSegments,
+    signal: input.signal, segments: input.downloadSegments, onProgress: input.onBytes,
   })
   const staging = join(input.dataRoot, 'runtime', 'src-staging')
   await rm(staging, { recursive: true, force: true })

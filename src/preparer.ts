@@ -42,6 +42,23 @@ const STEPS: readonly PrepareStep[] = [
   { kind: 'load', status: 'pending' },
 ]
 
+/** States a running preparation can be in; `startedAt` is stamped by the publisher. */
+type ActiveState =
+  | {
+    readonly phase: 'checking' | 'verifying' | 'loading'
+    readonly step?: PrepareStep['kind']
+    readonly steps: readonly PrepareStep[]
+    readonly note?: string
+  }
+  | {
+    readonly phase: 'downloading'
+    readonly step?: PrepareStep['kind']
+    readonly steps: readonly PrepareStep[]
+    readonly resource: string
+    readonly completedBytes: number
+    readonly totalBytes: number
+  }
+
 /**
  * Runs one provider's preparation exactly once at a time.
  *
@@ -99,9 +116,10 @@ export class Preparer {
   /**
    * Start or join the current preparation.
    *
-   * The weights are acquired before the runtime is ensured, and the runtime is ensured before the
-   * provider starts answering: a provider that reports ready with no server behind it would fail on
-   * the first sentence.
+   * The weights and the runtime are prepared *together*: they share no file and neither can start
+   * until its own bytes arrive, so running them in sequence would idle the network behind the
+   * compiler and the compiler behind the network. Both must finish before the provider answers —
+   * a provider that reported ready with no server behind it would fail on the first sentence.
    */
   prepare(): void {
     if (this.task !== undefined) return
@@ -121,9 +139,29 @@ export class Preparer {
   }
 
   private async run(signal: AbortSignal): Promise<void> {
+    // One controller for the pair: whichever half fails first aborts the other, so a dead compile
+    // does not leave a gigabyte download running for a provider nobody will install.
+    const cancel = new AbortController()
+    const linked = AbortSignal.any([signal, cancel.signal])
+    const track = new Map<PrepareStep['kind'], PrepareStep>(STEPS.map(step => [step.kind, { ...step }]))
+    let phaseStartedAt = Date.now()
+    let lastPhase = ''
+    const render = (): void => {
+      const state = this.view(track)
+      if (state.phase !== lastPhase) { lastPhase = state.phase; phaseStartedAt = Date.now() }
+      this.publish(state.phase === 'downloading' ? state : { ...state, startedAt: phaseStartedAt })
+    }
+    const put = (step: PrepareStep): void => { track.set(step.kind, step); render() }
+    const fail = (error: unknown): never => {
+      cancel.abort(error instanceof Error ? error : new Error(String(error)))
+      throw error
+    }
     try {
-      this.publish({ phase: 'checking', step: 'check', startedAt: Date.now(), steps: STEPS.map(step => ({ ...step, status: step.kind === 'check' ? 'running' : 'pending' })) })
-      const root = await acquire({
+      put({ kind: 'check', status: 'complete' })
+      put({ kind: 'model', status: 'running' })
+      put({ kind: 'load', status: 'running' })
+      let root: string | undefined
+      const weightsTask = acquire({
         spec: this.spec,
         dataRoot: this.context.dataRoot,
         baseUrl: this.context.baseUrl,
@@ -131,13 +169,14 @@ export class Preparer {
         downloadSegments: this.context.downloadSegments,
         downloadTimeoutMs: this.context.downloadTimeoutMs,
         offline: this.context.offline,
-        signal,
-        onProgress: (progress: AcquireProgress) => { this.reportAcquire(progress) },
-      })
-      this.publish({ phase: 'verifying', step: 'verify', startedAt: Date.now(), steps: this.steps('load') })
-      const weights = this.spec.files.map(file => join(root, file.name))
-      this.publish({ phase: 'loading', step: 'load', startedAt: Date.now(), steps: this.steps() })
-      await ensureRuntime({
+        signal: linked,
+        onProgress: (progress: AcquireProgress) => { this.reportAcquire(progress, put) },
+      }).then((value) => {
+        root = value
+        put({ kind: 'model', status: 'complete' })
+        put({ kind: 'verify', status: 'complete' })
+      }, fail)
+      const runtimeTask = ensureRuntime({
         dataRoot: this.context.dataRoot,
         baseUrl: this.context.baseUrl,
         manifest: this.context.manifest,
@@ -145,11 +184,18 @@ export class Preparer {
         jobs: this.context.buildJobs,
         downloadSegments: this.context.downloadSegments,
         waitMs: this.context.buildWaitMs,
-        signal,
-        onStep: (step) => { this.publish({ phase: 'loading', step: 'load', startedAt: Date.now(), steps: this.steps(), note: step }) },
-      })
+        signal: linked,
+        onStep: (step) => { put({ kind: 'load', status: 'running', note: step }) },
+        onBytes: (progress) => {
+          put({ kind: 'load', status: 'running', completedBytes: progress.completedBytes,
+            ...(progress.totalBytes === undefined ? {} : { totalBytes: progress.totalBytes }) })
+        },
+      }).then(() => { put({ kind: 'load', status: 'complete' }) }, fail)
+      await Promise.all([weightsTask, runtimeTask])
+      if (root === undefined) return
+      const weights = this.spec.files.map(file => join(root as string, file.name))
       this.sink.onReady(weights)
-      this.publish({ phase: 'ready', steps: this.steps() })
+      this.publish({ phase: 'ready', steps: STEPS.map(step => ({ ...step, status: 'complete' })) })
     } catch (error) {
       if (signal.aborted) {
         this.publish({ phase: 'cancelled', steps: STEPS.map(step => ({ ...step, status: 'cancelled' })) })
@@ -160,30 +206,41 @@ export class Preparer {
     }
   }
 
-  /** Steps with everything before `current` complete. */
-  private steps(current: PrepareStep['kind'] = 'load'): readonly PrepareStep[] {
-    const order: readonly PrepareStep['kind'][] = ['check', 'model', 'verify', 'load']
-    const at = order.indexOf(current)
-    return STEPS.map((step) => {
-      const index = order.indexOf(step.kind)
-      return { ...step, status: index < at ? 'complete' : index === at ? 'running' : 'pending' }
-    })
+  /**
+   * Compose the public state from both tracks.
+   *
+   * With two downloads in flight there is no single phase that describes the row, so the phase is
+   * the most informative active one and the per-step bytes carry the real progress.
+   * @param track - current step states keyed by kind.
+   * @returns the state to publish.
+   */
+  private view(track: Map<PrepareStep['kind'], PrepareStep>): ActiveState {
+    const steps = (['check', 'model', 'verify', 'load'] as const).map(kind => track.get(kind) as PrepareStep)
+    const model = track.get('model') as PrepareStep
+    const verify = track.get('verify') as PrepareStep
+    const load = track.get('load') as PrepareStep
+    if (model.status === 'running' && model.totalBytes !== undefined) {
+      return {
+        phase: 'downloading', step: 'model', resource: this.spec.label,
+        completedBytes: model.completedBytes ?? 0, totalBytes: model.totalBytes, steps,
+      }
+    }
+    if (verify.status === 'running') return { phase: 'verifying', step: 'verify', steps }
+    if (load.status === 'running') {
+      return { phase: 'loading', step: 'load', steps,
+        ...(load.note === undefined ? {} : { note: load.note }) }
+    }
+    return { phase: 'checking', step: 'check', steps }
   }
 
-  /** Map a download report onto the public state. */
-  private reportAcquire(progress: AcquireProgress): void {
+  /** Map a download report onto the model track. */
+  private reportAcquire(progress: AcquireProgress, put: (step: PrepareStep) => void): void {
     if (progress.phase === 'download') {
-      this.publish({
-        phase: 'downloading', step: 'model', resource: this.spec.label,
-        completedBytes: progress.completedBytes,
-        ...(progress.totalBytes === undefined ? {} : { totalBytes: progress.totalBytes }),
-        steps: this.steps('model'),
-      })
+      put({ kind: 'model', status: 'running', completedBytes: progress.completedBytes,
+        ...(progress.totalBytes === undefined ? {} : { totalBytes: progress.totalBytes }) })
       return
     }
-    if (progress.phase === 'extract') {
-      this.publish({ phase: 'extracting', step: 'model', startedAt: Date.now(), steps: this.steps('verify') })
-    }
+    if (progress.phase === 'extract') put({ kind: 'verify', status: 'running' })
   }
 
   private publish(state: PrepareState): void {

@@ -19,6 +19,14 @@ export type PrepareStepKind = 'check' | 'model' | 'verify' | 'load'
 export interface PrepareStep {
   readonly kind: PrepareStepKind
   readonly status: 'pending' | 'running' | 'complete' | 'failed' | 'cancelled'
+  /**
+   * Bytes carried by this step, when it downloads something. Two steps run at once — the weights
+   * and the runtime source — so each draws its own bar rather than sharing one phase-level total.
+   */
+  readonly completedBytes?: number
+  readonly totalBytes?: number
+  /** Sub-operation this step is in, when the kind alone is too coarse (e.g. `compile`). */
+  readonly note?: string
 }
 
 /**
