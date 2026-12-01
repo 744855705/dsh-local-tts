@@ -50,7 +50,10 @@
     "icon.svg",
     "docs",
     "README.md",
-    "src"
+    "src",
+    "LICENSE",
+    "NOTICE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "scripts": {
     "build": "bash scripts/build-host.sh",
@@ -87,5 +90,9 @@
   },
   "dshLocalTts": {
     "typertGeneratedWith": "0.2.3-alpha.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/744855705/dsh-local-tts.git"
   }
 }

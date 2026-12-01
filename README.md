@@ -75,10 +75,16 @@ The read-aloud row replaces its config wholesale, so every field it needs has to
 `docs/UPLOAD.md` lists the release archives, how `runtime/assets.json` is filled from a published
 release, and how the Typert artifacts are regenerated for a newer DSH.
 
+## Licence
+
+Apache License 2.0 — see `LICENSE` and `NOTICE`. Every component this project carries or fetches is
+Apache-2.0 as well: audio.cpp and the four models (Qwen3-TTS, CosyVoice3, Kokoro) it downloads.
+`THIRD_PARTY_NOTICES.md` lists them with their upstream sources; a published release carries those
+licences alongside the archives.
+
 ## Things that bite
 
 - **English text through Kokoro needs `libespeak-ng`.** Without it the CPU build answers
   `Could not load eSpeak-ng`; Chinese works without it.
 - **The clip comes back whole.** `/v1/audio/speech` answers with one WAV, so a segment's first
   audio arrives only after that segment is synthesised.
-
