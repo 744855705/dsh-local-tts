@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
-    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T15:00:05.528Z"};
+    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T16:11:43.469Z"};
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -20656,10 +20656,10 @@ function VoiceSection({ catalog, t, onSelect, onInstall, onCancel, onSetVoice, b
 	}, voice))), row.clone ? (0, react.createElement)("span", { style: styles.meta }, "可克隆") : null) : null)));
 }
 function ReferenceSection({ catalog, t, onAdd, onRemove, busy, error }) {
-	const [name, setName] = React.useState("");
-	const [transcript, setTranscript] = React.useState("");
-	const [file, setFile] = React.useState(void 0);
-	const [localError, setLocalError] = React.useState(void 0);
+	const [name, setName] = (0, react.useState)("");
+	const [transcript, setTranscript] = (0, react.useState)("");
+	const [file, setFile] = (0, react.useState)(void 0);
+	const [localError, setLocalError] = (0, react.useState)(void 0);
 	const selected = (catalog.voices ?? []).find((row) => row.selected);
 	const supports = selected === void 0 ? false : selected.clone === true;
 	const submit = async () => {
@@ -20723,10 +20723,10 @@ function ReferenceSection({ catalog, t, onAdd, onRemove, busy, error }) {
 /** Page body: reads the catalogue once, then follows it. */
 function LocalTtsPage({ ctx, locale }) {
 	const t = translator(locale);
-	const [catalog, setCatalog] = React.useState(void 0);
-	const [error, setError] = React.useState(void 0);
-	const [busy, setBusy] = React.useState(false);
-	const reload = React.useCallback(async () => {
+	const [catalog, setCatalog] = (0, react.useState)(void 0);
+	const [error, setError] = (0, react.useState)(void 0);
+	const [busy, setBusy] = (0, react.useState)(false);
+	const reload = (0, react.useCallback)(async () => {
 		const result = await requireService(ctx).catalog();
 		if (result?.ok === false) {
 			setError(result.error?.message ?? String(result.error));
@@ -20735,7 +20735,7 @@ function LocalTtsPage({ ctx, locale }) {
 		setError(void 0);
 		setCatalog(result?.ok === true ? result.value : result);
 	}, [ctx]);
-	React.useEffect(() => {
+	(0, react.useEffect)(() => {
 		let cancelled = false;
 		reload().catch((failure) => {
 			if (!cancelled) setError(failure instanceof Error ? failure.message : String(failure));
@@ -20847,7 +20847,7 @@ async function apply(ctx) {
 		label: readNavLabel
 	}, LocalTtsSection));
 	ctx.effect(() => async () => {
-		await section.dispose();
+		await section();
 	}, "dsh-local-tts: settings section");
 	return async () => {
 		await unmount();

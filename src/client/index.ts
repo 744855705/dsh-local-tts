@@ -9,7 +9,7 @@
  */
 import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
-import { createElement as h } from 'react'
+import { createElement as h, useCallback, useEffect, useState } from 'react'
 import localTtsRemote from 'dsh-local-tts-remote'
 
 /** The Client Remote namespace this plugin mounts. */
@@ -218,10 +218,10 @@ function VoiceSection({ catalog, t, onSelect, onInstall, onCancel, onSetVoice, b
 }
 
 function ReferenceSection({ catalog, t, onAdd, onRemove, busy, error }) {
-  const [name, setName] = React.useState('')
-  const [transcript, setTranscript] = React.useState('')
-  const [file, setFile] = React.useState(undefined)
-  const [localError, setLocalError] = React.useState(undefined)
+  const [name, setName] = useState('')
+  const [transcript, setTranscript] = useState('')
+  const [file, setFile] = useState(undefined)
+  const [localError, setLocalError] = useState(undefined)
   const selected = (catalog.voices ?? []).find((row) => row.selected)
   const supports = selected === undefined ? false : selected.clone === true
   const submit = async () => {
@@ -262,10 +262,10 @@ function ReferenceSection({ catalog, t, onAdd, onRemove, busy, error }) {
 /** Page body: reads the catalogue once, then follows it. */
 function LocalTtsPage({ ctx, locale }) {
   const t = translator(locale)
-  const [catalog, setCatalog] = React.useState(undefined)
-  const [error, setError] = React.useState(undefined)
-  const [busy, setBusy] = React.useState(false)
-  const reload = React.useCallback(async () => {
+  const [catalog, setCatalog] = useState(undefined)
+  const [error, setError] = useState(undefined)
+  const [busy, setBusy] = useState(false)
+  const reload = useCallback(async () => {
     const result = await requireService(ctx).catalog()
     if (result?.ok === false) { setError(result.error?.message ?? String(result.error)); return }
     // Clear the previous failure before publishing: a page that succeeded must not keep
@@ -273,7 +273,7 @@ function LocalTtsPage({ ctx, locale }) {
     setError(undefined)
     setCatalog(result?.ok === true ? result.value : result)
   }, [ctx])
-  React.useEffect(() => {
+  useEffect(() => {
     let cancelled = false
     void reload().catch((failure) => { if (!cancelled) setError(failure instanceof Error ? failure.message : String(failure)) })
     const controller = new AbortController()
@@ -359,7 +359,7 @@ export async function apply(ctx: Context): Promise<() => Promise<void>> {
     locale: NS,
     label: readNavLabel,
   }, LocalTtsSection as never))
-  ctx.effect(() => async () => { await section.dispose() }, 'dsh-local-tts: settings section')
+  ctx.effect(() => async () => { await section() }, 'dsh-local-tts: settings section')
   return async () => { await unmount() }
 }
 
