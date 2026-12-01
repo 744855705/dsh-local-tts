@@ -129,6 +129,7 @@ export class Preparer {
         baseUrl: this.context.baseUrl,
         manifest: this.context.manifest,
         downloadSegments: this.context.downloadSegments,
+        downloadTimeoutMs: this.context.downloadTimeoutMs,
         offline: this.context.offline,
         signal,
         onProgress: (progress: AcquireProgress) => { this.reportAcquire(progress) },

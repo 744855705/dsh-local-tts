@@ -6,10 +6,11 @@
  * inside the compiler.
  */
 import { createHash } from 'node:crypto'
-import { createWriteStream } from 'node:fs'
+import { createReadStream, createWriteStream } from 'node:fs'
 import { open, rm, stat } from 'node:fs/promises'
-import { get as httpsGet, type IncomingMessage } from 'node:http'
-import { finished, pipeline } from 'node:stream/promises'
+import type { IncomingMessage } from 'node:http'
+import { get as httpsGet } from 'node:https'
+import { pipeline } from 'node:stream/promises'
 import type { AssetPart, AssetRecord } from './assets.ts'
 
 /** What a caller learns while bytes arrive. */
@@ -66,14 +67,23 @@ export async function verifyFile(path: string, record: AssetRecord): Promise<boo
   }
 }
 
-/** Open one response, following redirects; non-HTTPS URLs are refused. */
+/**
+ * Open one response, following redirects; non-HTTPS URLs are refused.
+ * @param timeoutMs - cut the connection when it stalls this long; activity resets the clock, so a
+ * slow but moving transfer is never killed the way a whole-request deadline would kill it.
+ */
 async function openStream(url: string, signal: AbortSignal, hops: number,
-  headers: Record<string, string>, expected: readonly number[]): Promise<IncomingMessage> {
+  headers: Record<string, string>, expected: readonly number[], timeoutMs?: number | undefined): Promise<IncomingMessage> {
   signal.throwIfAborted()
   if (!url.startsWith('https://')) throw new Error(`dsh-local-tts refuses a non-HTTPS download: ${url}`)
   const response = await new Promise<IncomingMessage>((resolve, reject) => {
-    const request = httpsGet(url, { signal, headers }, resolve)
+    const request = httpsGet(url, { signal, headers, ...(timeoutMs === undefined ? {} : { timeout: timeoutMs }) }, resolve)
     request.once('error', reject)
+    if (timeoutMs !== undefined) {
+      request.once('timeout', () => {
+        request.destroy(new Error(`dsh-local-tts download stalled for ${timeoutMs}ms: ${url}`))
+      })
+    }
   })
   const status = response.statusCode ?? 0
   if (status >= 300 && status < 400) {
@@ -81,7 +91,7 @@ async function openStream(url: string, signal: AbortSignal, hops: number,
     response.resume()
     if (location === undefined) throw new Error(`dsh-local-tts download from ${url} redirected without a location`)
     if (hops >= MAX_REDIRECTS) throw new Error(`dsh-local-tts download from ${url} exceeded ${MAX_REDIRECTS} redirects`)
-    return await openStream(new URL(location, url).href, signal, hops + 1, headers, expected)
+    return await openStream(new URL(location, url).href, signal, hops + 1, headers, expected, timeoutMs)
   }
   if (!expected.includes(status)) {
     response.resume()
@@ -92,7 +102,7 @@ async function openStream(url: string, signal: AbortSignal, hops: number,
 
 /** Stream the whole archive through one connection. */
 async function downloadSingle(url: string, destination: string, record: AssetRecord, options: DownloadOptions): Promise<void> {
-  const response = await openStream(url, options.signal, 0, {}, [200])
+  const response = await openStream(url, options.signal, 0, {}, [200], options.timeoutMs)
   let received = 0
   const meter = new (await import('node:stream')).Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -116,7 +126,7 @@ async function downloadSingle(url: string, destination: string, record: AssetRec
 /** One range request written into place. */
 async function downloadSegment(url: string, target: string, start: number, end: number,
   options: DownloadOptions, report: (bytes: number) => void): Promise<void> {
-  const response = await openStream(url, options.signal, 0, { Range: `bytes=${start}-${end}` }, [206, 200])
+  const response = await openStream(url, options.signal, 0, { Range: `bytes=${start}-${end}` }, [206, 200], options.timeoutMs)
   let received = 0
   const meter = new (await import('node:stream')).Transform({
     transform(chunk: Buffer, _encoding, callback) {
@@ -154,12 +164,10 @@ async function downloadSegmented(url: string, destination: string, record: Asset
     }))
     const out = createWriteStream(destination)
     for (const piece of piecePaths) {
-      const handle = await open(piece, 'r')
-      const bytes = await handle.readFile()
-      await handle.close()
-      await new Promise<void>((resolve, reject) => {
-        out.write(bytes, (error) => { if (error) reject(error); else resolve() })
-      })
+      // Streamed, not read whole: a segment of a multi-gigabyte archive is hundreds of megabytes,
+      // and the join has no reason to hold one in memory. `pipeline` owns the drain bookkeeping; a
+      // hand-rolled write loop piles one error listener per backpressure stall onto `out`.
+      await pipeline(createReadStream(piece), out, { end: false })
     }
     await new Promise<void>((resolve, reject) => { out.end((error?: Error | null) => { if (error) reject(error); else resolve() }) })
   } finally {
@@ -232,14 +240,11 @@ export async function downloadAsset(urlOf: (name: string) => string, destination
     }
     const out = createWriteStream(destination)
     for (const piece of pieces) {
-      const handle = await open(piece, 'r')
-      try {
-        for await (const chunk of handle.createReadStream()) await writeChunk(out, chunk as Buffer)
-      } finally {
-        await handle.close()
-      }
+      await pipeline(createReadStream(piece), out, { end: false })
     }
-    await finished(out)
+    // `end: false` leaves `out` open by design, so the join must close it explicitly:
+    // `finished(out)` alone waits for a finish event that never comes and hangs the install.
+    await new Promise<void>((resolve, reject) => { out.end((error?: Error | null) => { if (error) reject(error); else resolve() }) })
   } finally {
     await Promise.all(pieces.map(async piece => await rm(piece, { force: true })))
   }
@@ -247,15 +252,6 @@ export async function downloadAsset(urlOf: (name: string) => string, destination
     await rm(destination, { force: true })
     throw new Error(`dsh-local-tts joined archive of ${parts.length} part(s) failed verification`)
   }
-}
-
-/** Append one chunk to a write stream and wait for the buffer to drain. */
-async function writeChunk(out: ReturnType<typeof createWriteStream>, chunk: Buffer): Promise<void> {
-  if (out.write(chunk)) return
-  await new Promise<void>((resolve, reject) => {
-    out.once('drain', resolve)
-    out.once('error', reject)
-  })
 }
 
 /**

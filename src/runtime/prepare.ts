@@ -60,6 +60,8 @@ export interface AcquireInput {
   readonly baseUrl: string
   readonly manifest: AssetManifest
   readonly downloadSegments: number
+  /** Cut a download whose connection stops producing bytes for this long. */
+  readonly downloadTimeoutMs: number
   /** Archives are already on disk; nothing is fetched. */
   readonly offline: boolean
   readonly signal: AbortSignal
@@ -93,7 +95,7 @@ export async function acquire(input: AcquireInput): Promise<string> {
     input.onProgress?.({ phase: 'download', ...progress })
   }
   await downloadAsset((name) => assetUrl(input.baseUrl, input.manifest, name === '' ? archive : name), target, record, {
-    signal: input.signal, segments: input.downloadSegments, onProgress: report,
+    signal: input.signal, segments: input.downloadSegments, onProgress: report, timeoutMs: input.downloadTimeoutMs,
   })
   input.onProgress?.({ phase: 'extract', completedBytes: record.bytes, totalBytes: record.bytes })
   try {
