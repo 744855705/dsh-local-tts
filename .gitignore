@@ -4,3 +4,6 @@ node_modules/
 *.log
 tsconfig.tsbuildinfo
 node_modules
+
+# Tool caches that belong to a machine, not to the repository.
+.dsh-code-index/

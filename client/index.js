@@ -245,24 +245,45 @@ window.__ModuleLoader__.load({
               onClick: submit }, t('references.add')))))
     }
 
+    /** The namespace the Host registers for this plugin. */
+    const SERVICE = 'remote.localTts'
+
+    /**
+     * Read the Remote namespace, or explain why it is missing.
+     *
+     * The Host mounts it under its own scope, so a sibling plugin sees it only once it is published;
+     * asking through `get` says that plainly instead of failing on a property of undefined.
+     * @param ctx - client plugin context.
+     * @returns the namespace.
+     * @throws when the Host has not mounted it.
+     */
+    function requireService(ctx) {
+      const service = ctx.get(SERVICE) ?? null
+      if (service === null) throw new Error('dsh-local-tts 的后台服务没有挂载（' + SERVICE + '）')
+      return service
+    }
+
     /** Page body: reads the catalogue once, then follows it. */
-    function LocalTtsPage({ remote, locale }) {
+    function LocalTtsPage({ ctx, locale }) {
       const t = translator(locale)
       const [catalog, setCatalog] = React.useState(undefined)
       const [error, setError] = React.useState(undefined)
       const [busy, setBusy] = React.useState(false)
       const reload = React.useCallback(async () => {
-        const result = await remote.localTts.catalog()
+        const result = await requireService(ctx).catalog()
         if (result?.ok === false) { setError(result.error?.message ?? String(result.error)); return }
+        // Clear the previous failure before publishing: a page that succeeded must not keep
+        // showing the error it left behind.
+        setError(undefined)
         setCatalog(result?.ok === true ? result.value : result)
-      }, [remote])
+      }, [ctx])
       React.useEffect(() => {
         let cancelled = false
         void reload().catch((failure) => { if (!cancelled) setError(failure instanceof Error ? failure.message : String(failure)) })
         const controller = new AbortController()
         void (async () => {
           try {
-            for await (const view of remote.localTts.follow(controller.signal)) {
+            for await (const view of requireService(ctx).follow(controller.signal)) {
               if (cancelled) return
               setCatalog(view?.ok === true ? view.value : view)
             }
@@ -271,7 +292,7 @@ window.__ModuleLoader__.load({
           }
         })()
         return () => { cancelled = true; controller.abort() }
-      }, [remote, reload])
+      }, [ctx, reload])
       const run = async (action) => {
         setBusy(true); setError(undefined)
         try {
@@ -282,16 +303,23 @@ window.__ModuleLoader__.load({
           setError(failure instanceof Error ? failure.message : String(failure))
         } finally { setBusy(false) }
       }
+      // A failure is shown before the loading state: a request that never completes otherwise
+      // reads as an endless spinner while the reason sits in state, unseen.
+      if (error !== undefined && catalog === undefined) {
+        return h('div', { style: styles.section },
+          h('p', { style: styles.error, role: 'alert' }, t('error', { message: error })),
+          h('button', { type: 'button', style: styles.input, onClick: () => { setError(undefined); void reload().catch((failure) => { setError(failure instanceof Error ? failure.message : String(failure)) }) } }, t('retry')))
+      }
       if (catalog === undefined) return h('p', { style: styles.muted }, t('loading'))
       return h('div', { style: styles.section },
         h(VoiceSection, { catalog, t, busy, error,
-          onSelect: (id) => { void run(() => remote.localTts.selectProvider(id)) },
-          onInstall: (id) => { void run(() => remote.localTts.prepare(id)) },
-          onCancel: (id) => { void run(() => remote.localTts.cancelPreparation(id)) },
-          onSetVoice: (voice) => { void run(() => remote.localTts.setVoice(voice)) } }),
+          onSelect: (id) => { void run(() => requireService(ctx).selectProvider(id)) },
+          onInstall: (id) => { void run(() => requireService(ctx).prepare(id)) },
+          onCancel: (id) => { void run(() => requireService(ctx).cancelPreparation(id)) },
+          onSetVoice: (voice) => { void run(() => requireService(ctx).setVoice(voice)) } }),
         h(ReferenceSection, { catalog, t, busy, error,
-          onAdd: (name, base64, transcript) => run(() => remote.localTts.saveReference(name, base64, transcript)),
-          onRemove: (name) => run(() => remote.localTts.removeReference(name)) }))
+          onAdd: (name, base64, transcript) => run(() => requireService(ctx).saveReference(name, base64, transcript)),
+          onRemove: (name) => run(() => requireService(ctx).removeReference(name)) }))
     }
 
     return {
@@ -304,7 +332,7 @@ window.__ModuleLoader__.load({
           const snapshot = ctx.locale?.getSnapshot?.()
           return translator(snapshot)( 'nav')
         }
-        const page = (props) => h(LocalTtsPage, { remote: ctx.remote, locale: ctx.locale?.getSnapshot?.() ?? props?.locale })
+        const page = (props) => h(LocalTtsPage, { ctx, locale: ctx.locale?.getSnapshot?.() ?? props?.locale })
         ctx.slots.inject('settings.section', () => ctx.slots.register({
           name: 'settings.section',
           id: 'local-tts',
