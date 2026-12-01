@@ -1,6 +1,6 @@
 {
   "name": "dsh-local-tts",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "engines": {
     "dsh": ">=0.2.3-alpha.3 <=0.5.0"
@@ -55,12 +55,12 @@
   },
   "dependencies": {
     "@deepseek-ai/schemastery": "^3.19.0",
-    "zod": "4.6.6",
-    "@deepseek-ai/dsh-typert-protocol": "*"
+    "zod": "4.6.6"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-text-to-speech": ">=0.2.3-alpha.3 <=0.5.0"
+    "@deepseek-ai/dsh-text-to-speech": ">=0.2.3-alpha.3 <=0.5.0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.2.3-alpha.3"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.1.0",
@@ -87,5 +87,10 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/744855705/dsh-local-tts.git"
+  },
+  "peerDependenciesMeta": {
+    "@deepseek-ai/dsh-typert-protocol": {
+      "optional": true
+    }
   }
 }
