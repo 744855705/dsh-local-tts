@@ -15,7 +15,6 @@ needs. Nothing is downloaded and nothing is compiled until a voice is prepared.
 | `local-qwen3-tts-1.7b-q8` | Qwen3-TTS 1.7B CustomVoice | Q8_0 | GPU | yes |
 | `local-qwen3-tts-0.6b-f16` | Qwen3-TTS 0.6B CustomVoice | FP16 | GPU | yes |
 | `local-qwen3-tts-0.6b-q8` | Qwen3-TTS 0.6B CustomVoice | Q8_0 | GPU | yes |
-| `local-cosyvoice3-f32` | CosyVoice3 0.5B | F32 | GPU | yes |
 | `local-cosyvoice3-q8` | CosyVoice3 0.5B | Q8_0 | GPU | yes |
 | `local-kokoro-82m-q8` | Kokoro 82M | Q8_0 | GPU | no |
 | `local-kokoro-82m-cpu` | Kokoro 82M | Q8_0 | CPU | no |

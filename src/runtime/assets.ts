@@ -9,11 +9,27 @@
 import { readFileSync } from 'node:fs'
 
 /** One published archive. */
+/** One piece of an archive a release hosts in several files. */
+export interface AssetPart {
+  readonly name: string
+  readonly sha256: string
+  readonly bytes: number
+}
+
 export interface AssetRecord {
+  /** Digest of the joined archive; `bytes` is the size that digest covers. */
   readonly sha256: string
   readonly bytes: number
   /** Release tag under the base URL; absent means the base URL's own release. */
   readonly release?: string
+  /**
+   * Pieces to download and concatenate, in order.
+   *
+   * GitHub caps a release asset at 2 GiB, so an archive larger than that is published as parts; the
+   * joined file must still match `sha256` and `bytes`, which is what proves the parts belong
+   * together and arrived complete.
+   */
+  readonly parts?: readonly AssetPart[]
 }
 
 /** The manifest file, keyed by archive name. */

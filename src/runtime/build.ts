@@ -13,7 +13,7 @@ import { join } from 'node:path'
 import { promisify } from 'node:util'
 import type { Backend } from '../device.ts'
 import { RUNTIME_SOURCE_ARCHIVE, assetFor, assetUrl, type AssetManifest } from './assets.ts'
-import { downloadArchive } from './download.ts'
+import { downloadAsset } from './download.ts'
 import { acquireLock, runtimeLockPath } from './lock.ts'
 import { inflateRawSync } from 'node:zlib'
 
@@ -154,7 +154,7 @@ async function fetchSource(input: BuildInput): Promise<void> {
   const cache = join(input.dataRoot, '.cache')
   await mkdir(cache, { recursive: true })
   const archive = join(cache, RUNTIME_SOURCE_ARCHIVE)
-  await downloadArchive(assetUrl(input.baseUrl, input.manifest, RUNTIME_SOURCE_ARCHIVE), archive, record, {
+  await downloadAsset((name) => assetUrl(input.baseUrl, input.manifest, name === '' ? RUNTIME_SOURCE_ARCHIVE : name), archive, record, {
     signal: input.signal, segments: input.downloadSegments,
   })
   const staging = join(input.dataRoot, 'runtime', 'src-staging')

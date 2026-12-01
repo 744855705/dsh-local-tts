@@ -9,8 +9,8 @@ import { createHash } from 'node:crypto'
 import { createWriteStream } from 'node:fs'
 import { open, rm, stat } from 'node:fs/promises'
 import { get as httpsGet, type IncomingMessage } from 'node:http'
-import { pipeline } from 'node:stream/promises'
-import type { AssetRecord } from './assets.ts'
+import { finished, pipeline } from 'node:stream/promises'
+import type { AssetPart, AssetRecord } from './assets.ts'
 
 /** What a caller learns while bytes arrive. */
 export interface DownloadProgress {
@@ -195,6 +195,67 @@ export async function downloadArchive(url: string, destination: string, record: 
     }
   }
   await downloadSingle(url, destination, record, options)
+}
+
+/**
+ * Download an archive, whether it is one file or several.
+ *
+ * A release that splits an archive hands over the joined bytes as one file, so the parts are pulled
+ * in order and appended: the caller then verifies the result against the joined digest, which is what
+ * proves the parts are complete and belong together.
+ * @param urlOf - absolute URL of one asset name under the release.
+ * @param destination - file to create; removed when verification fails.
+ * @param record - expected length and digest of the joined archive.
+ * @param options - cancellation, segments and progress.
+ */
+export async function downloadAsset(urlOf: (name: string) => string, destination: string,
+  record: AssetRecord, options: DownloadOptions): Promise<void> {
+  const parts: readonly AssetPart[] = record.parts ?? [{ name: '', sha256: record.sha256, bytes: record.bytes }]
+  if (record.parts === undefined) {
+    await downloadArchive(urlOf(''), destination, record, options)
+    return
+  }
+  const total = parts.reduce((sum, part) => sum + part.bytes, 0)
+  const pieces: string[] = []
+  let passed = 0
+  try {
+    for (const [index, part] of parts.entries()) {
+      options.signal.throwIfAborted()
+      const piece = `${destination}.piece${index}`
+      pieces.push(piece)
+      const base = passed
+      await downloadArchive(urlOf(part.name), piece, part, {
+        ...options,
+        onProgress: (progress) => { options.onProgress?.({ completedBytes: base + progress.completedBytes, totalBytes: total }) },
+      })
+      passed += part.bytes
+    }
+    const out = createWriteStream(destination)
+    for (const piece of pieces) {
+      const handle = await open(piece, 'r')
+      try {
+        for await (const chunk of handle.createReadStream()) await writeChunk(out, chunk as Buffer)
+      } finally {
+        await handle.close()
+      }
+    }
+    await finished(out)
+  } finally {
+    await Promise.all(pieces.map(async piece => await rm(piece, { force: true })))
+  }
+  if (!(await verifyFile(destination, record))) {
+    await rm(destination, { force: true })
+    throw new Error(`dsh-local-tts joined archive of ${parts.length} part(s) failed verification`)
+  }
+}
+
+/** Append one chunk to a write stream and wait for the buffer to drain. */
+async function writeChunk(out: ReturnType<typeof createWriteStream>, chunk: Buffer): Promise<void> {
+  if (out.write(chunk)) return
+  await new Promise<void>((resolve, reject) => {
+    out.once('drain', resolve)
+    out.once('error', reject)
+  })
 }
 
 /**

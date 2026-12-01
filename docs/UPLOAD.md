@@ -11,14 +11,15 @@ the download URLs only resolve once it is published.
 
 | Asset | Serves | Contents |
 |---|---|---|
-| `qwen3-tts-1.7b-f16.tar.zst` | `local-qwen3-tts-1.7b-f16` | `qwen3-tts-12hz-1.7b-customvoice-bf16.gguf` |
-| `qwen3-tts-1.7b-q8_0.tar.zst` | `local-qwen3-tts-1.7b-q8` | `qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` |
+| `qwen3-tts-1.7b-f16.tar.zst.part00.bin`, `.part01.bin` | `local-qwen3-tts-1.7b-f16` | `qwen3-tts-12hz-1.7b-customvoice-bf16.gguf` |
+| `qwen3-tts-1.7b-q8_0.tar.zst.part00.bin`, `.part01.bin` | `local-qwen3-tts-1.7b-q8` | `qwen3-tts-12hz-1.7b-customvoice-q8_0.gguf` |
 | `qwen3-tts-0.6b-f16.tar.zst` | `local-qwen3-tts-0.6b-f16` | `qwen3-tts-12hz-0.6b-customvoice-bf16.gguf` |
 | `qwen3-tts-0.6b-q8_0.tar.zst` | `local-qwen3-tts-0.6b-q8` | `qwen3-tts-12hz-0.6b-customvoice-q8_0.gguf` |
-| `cosyvoice3-f32.tar.zst` | `local-cosyvoice3-f32` | `cosyvoice3-f32.gguf` |
-| `cosyvoice3-q8_0.tar.zst` | `local-cosyvoice3-q8` | `cosyvoice3-q8_0.gguf` |
+| `cosyvoice3-q8_0.tar.zst.part00.bin`, `.part01.bin` | `local-cosyvoice3-q8` | `cosyvoice3-q8_0.gguf` |
 | `kokoro-82m-q8.tar.zst` | `local-kokoro-82m-q8` and `local-kokoro-82m-cpu` | `kokoro-82m-q8_0.gguf` |
 | `audio.cpp-source.zip` | every voice, once per machine | the audio.cpp tree the runtime is built from |
+
+GitHub caps a release asset at 2 GiB, so the three archives above are published as byte-range parts named `<archive>.partNN.bin`. The plugin downloads them in order, joins them, and verifies the joined digest: a truncated part, or one from another archive, fails the install rather than reaching the compiler.
 
 Each archive holds a single top-level directory named after the model line, for example
 `qwen3-tts-0.6b/qwen3-tts-12hz-0.6b-customvoice-q8_0.gguf`; that is the path the plugin expands

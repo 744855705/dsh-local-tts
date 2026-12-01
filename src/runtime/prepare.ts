@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import type { ProviderSpec } from '../catalog.ts'
 import { assetFor, assetUrl, type AssetManifest } from './assets.ts'
 import { extractTarZst } from './archive.ts'
-import { downloadArchive, type DownloadProgress } from './download.ts'
+import { downloadAsset, type DownloadProgress } from './download.ts'
 
 /** Where one model line's weights live. */
 export function modelRoot(dataRoot: string, familyLine: string): string {
@@ -92,7 +92,7 @@ export async function acquire(input: AcquireInput): Promise<string> {
   const report = (progress: DownloadProgress): void => {
     input.onProgress?.({ phase: 'download', ...progress })
   }
-  await downloadArchive(assetUrl(input.baseUrl, input.manifest, archive), target, record, {
+  await downloadAsset((name) => assetUrl(input.baseUrl, input.manifest, name === '' ? archive : name), target, record, {
     signal: input.signal, segments: input.downloadSegments, onProgress: report,
   })
   input.onProgress?.({ phase: 'extract', completedBytes: record.bytes, totalBytes: record.bytes })

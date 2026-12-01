@@ -1,13 +1,12 @@
 {
   "version": 1,
   "files": {
-    "cosyvoice3-f32.tar.zst": { "sha256": "f73fd664289b5c1387005933db040510abe2acec3243f89d7911039591f976ae", "bytes": 5466833730 },
-    "cosyvoice3-q8_0.tar.zst": { "sha256": "1d146380841dae70883de61ce1c1a41c8a5e70704fc675fb013fe332e6e83440", "bytes": 2072520398 },
+    "cosyvoice3-q8_0.tar.zst": { "sha256": "1d146380841dae70883de61ce1c1a41c8a5e70704fc675fb013fe332e6e83440", "bytes": 2072520398, "parts": [{ "name": "cosyvoice3-q8_0.tar.zst.part00.bin", "sha256": "62c3cef619efc8e735e3644a94afce3e6d42096ca88e1c7a1d22a9e47bae95b8", "bytes": 1932735283 }, { "name": "cosyvoice3-q8_0.tar.zst.part01.bin", "sha256": "edfb1cb59da295ff7e127324c8ff5bcbbd4d79d58d7c2c1570e7e68c1ecdc1bf", "bytes": 139785115 }] },
     "kokoro-82m-q8.tar.zst": { "sha256": "d89c777c41fad530e097a6575ac43ba4d0746784f889dddd61483a45aae15188", "bytes": 155048104 },
     "qwen3-tts-0.6b-f16.tar.zst": { "sha256": "041104f20742163e519f34c2601cd4936c008479a2ea8fdec9a6d23ff0a46d7e", "bytes": 1673183830 },
     "qwen3-tts-0.6b-q8_0.tar.zst": { "sha256": "f87dabf011f6e4d2cff9562a402e0d2c55864e2c11f0db7b996a4207842242e5", "bytes": 1481864341 },
-    "qwen3-tts-1.7b-f16.tar.zst": { "sha256": "c0f932ecc120cca65d448f712374e2fce87b1464c0271365b6a2f4fd68554dd7", "bytes": 3252095403 },
-    "qwen3-tts-1.7b-q8_0.tar.zst": { "sha256": "1078bb83a69333df64874f28f87711d15db134589daac5bf0958e2f2f179da63", "bytes": 2531620377 },
+    "qwen3-tts-1.7b-f16.tar.zst": { "sha256": "c0f932ecc120cca65d448f712374e2fce87b1464c0271365b6a2f4fd68554dd7", "bytes": 3252095403, "parts": [{ "name": "qwen3-tts-1.7b-f16.tar.zst.part00.bin", "sha256": "4aac5ac3710dbe9bf9bd282f34419db3989c2afecc74597206d654b797f55d60", "bytes": 1932735283 }, { "name": "qwen3-tts-1.7b-f16.tar.zst.part01.bin", "sha256": "8c0dd1a478e8c50cdf196bccbdf82dcd7a284d304756332f2213424227d6ff0b", "bytes": 1319360120 }] },
+    "qwen3-tts-1.7b-q8_0.tar.zst": { "sha256": "1078bb83a69333df64874f28f87711d15db134589daac5bf0958e2f2f179da63", "bytes": 2531620377, "parts": [{ "name": "qwen3-tts-1.7b-q8_0.tar.zst.part00.bin", "sha256": "07f23ca68820be56302b5269d95d2c53fcc4deb50fb86b3a184c247084994539", "bytes": 1932735283 }, { "name": "qwen3-tts-1.7b-q8_0.tar.zst.part01.bin", "sha256": "76697890ac2bae4e2f520baafdc08df919189a66db2ec37674d3ca92699e0f90", "bytes": 598885094 }] },
     "audio.cpp-source.zip": { "sha256": "59928b7fd13b0675d1480500b49ef87469538ddced995e2751f7fc56080a3c05", "bytes": 123335189 }
   }
 }
