@@ -3,6 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
+    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T14:56:50.171Z"};
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;
@@ -20853,6 +20854,7 @@ async function apply(ctx) {
 //#endregion
 exports.apply = apply;
 
+    module.exports.__build = __build;
     return module.exports;
   },
 });

@@ -70,13 +70,18 @@ async function main() {
   const chunk = generated.output.find(item => item.type === 'chunk')
   if (chunk === undefined) throw new Error('rolldown produced no chunk')
   await bundle.close()
+  // Stamp the DSH release the artifact was built against: a client bundle is bound to one
+  // harness version, so the page can say which one it came from.
+  const stamp = { dsh: MANIFEST.dshLocalTts?.dshVersion ?? null, builtAt: new Date().toISOString() }
   const code = [
     'window.__ModuleLoader__.load({',
     `  id: ${JSON.stringify(MANIFEST.name)},`,
     '  factory(require) {',
     '    var module = { exports: {} };',
     '    var exports = module.exports;',
+    `    var __build = ${JSON.stringify(stamp)};`,
     chunk.code,
+    '    module.exports.__build = __build;',
     '    return module.exports;',
     '  },',
     '});',
