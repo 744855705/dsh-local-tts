@@ -158,7 +158,7 @@ async function fetchSource(input: BuildInput): Promise<void> {
   const cache = join(input.dataRoot, '.cache')
   await mkdir(cache, { recursive: true })
   const archive = join(cache, RUNTIME_SOURCE_ARCHIVE)
-  await downloadAsset((name) => assetUrl(input.baseUrl, input.manifest, name === '' ? RUNTIME_SOURCE_ARCHIVE : name), archive, record, {
+  await downloadAsset((name) => assetUrl(input.baseUrl, record.release, name === '' ? RUNTIME_SOURCE_ARCHIVE : name), archive, record, {
     signal: input.signal, segments: input.downloadSegments, onProgress: input.onBytes,
   })
   const staging = join(input.dataRoot, 'runtime', 'src-staging')

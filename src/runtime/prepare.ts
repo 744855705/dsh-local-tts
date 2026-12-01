@@ -94,7 +94,7 @@ export async function acquire(input: AcquireInput): Promise<string> {
   const report = (progress: DownloadProgress): void => {
     input.onProgress?.({ phase: 'download', ...progress })
   }
-  await downloadAsset((name) => assetUrl(input.baseUrl, input.manifest, name === '' ? archive : name), target, record, {
+  await downloadAsset((name) => assetUrl(input.baseUrl, record.release, name === '' ? archive : name), target, record, {
     signal: input.signal, segments: input.downloadSegments, onProgress: report, timeoutMs: input.downloadTimeoutMs,
   })
   input.onProgress?.({ phase: 'extract', completedBytes: record.bytes, totalBytes: record.bytes })

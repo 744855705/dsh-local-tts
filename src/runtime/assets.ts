@@ -89,15 +89,19 @@ export function assetFor(manifest: AssetManifest, name: string, offline = false)
 }
 
 /**
- * Absolute URL of one archive.
+ * Absolute URL of one archive or one of its parts.
+ *
+ * Deliberately takes the resolved release rather than looking the name up: a part name
+ * (`x.tar.zst.part00.bin`) lives inside its archive's `parts` array, not under a top-level key, so
+ * resolving by name would report a published part as unpublished. The caller has already validated
+ * the archive through {@link assetFor}.
  * @param baseUrl - release base URL from the configuration.
- * @param manifest - parsed manifest.
- * @param name - archive name.
+ * @param release - release tag the asset lives under; absent means the base URL's own release.
+ * @param name - archive or part name.
  * @returns the download URL.
  */
-export function assetUrl(baseUrl: string, manifest: AssetManifest, name: string): string {
-  const record = assetFor(manifest, name)
+export function assetUrl(baseUrl: string, release: string | undefined, name: string): string {
   const root = baseUrl.replace(/\/+$/u, '')
-  if (record.release === undefined) return `${root}/${name}`
-  return `${root}/../${record.release}/${name}`
+  if (release === undefined) return `${root}/${name}`
+  return `${root}/../${release}/${name}`
 }
