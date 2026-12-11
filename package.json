@@ -1,9 +1,9 @@
 {
   "name": "dsh-local-tts",
-  "version": "0.2.3-alpha.4.0",
+  "version": "0.3.0-alpha.1.0",
   "private": true,
   "engines": {
-    "dsh": ">=0.2.3-alpha.3 <=0.5.0"
+    "dsh": ">=0.3.0-alpha.1 <=0.5.0"
   },
   "type": "module",
   "description": "Local speech synthesis for DSH: eight voices over one audio.cpp runtime that downloads once, compiles once and serves every voice.",
@@ -51,7 +51,7 @@
   "scripts": {
     "build": "bash scripts/build-host.sh && node scripts/build-client.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "node --test tests/*.test.mjs",
+    "test": "vitest run",
     "build:client": "node scripts/build-client.mjs"
   },
   "dependencies": {
@@ -59,13 +59,13 @@
     "zod": "4.6.6"
   },
   "peerDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-text-to-speech": ">=0.2.3-alpha.3 <=0.5.0",
-    "@deepseek-ai/dsh-typert-protocol": ">=0.2.3-alpha.3"
+    "@deepseek-ai/cordis": "~4.2.0-alpha.4",
+    "@deepseek-ai/dsh-text-to-speech": ">=0.3.0-alpha.1 <=0.5.0",
+    "@deepseek-ai/dsh-typert-protocol": ">=0.3.0-alpha.1"
   },
   "devDependencies": {
-    "@deepseek-ai/cordis": "~4.1.0",
-    "@deepseek-ai/dsh-text-to-speech": "0.2.3-alpha.3",
+    "@deepseek-ai/cordis": "~4.2.0-alpha.4",
+    "@deepseek-ai/dsh-text-to-speech": "0.3.0-alpha.1",
     "@types/node": "^24.0.0",
     "tsx": "^4.23.13",
     "typescript": "6.0.3",
@@ -86,7 +86,7 @@
   },
   "dshLocalTts": {
     "typertGeneratedWith": "0.2.3-alpha.3",
-    "dshVersion": "0.2.3-alpha.3"
+    "dshVersion": "0.3.0-alpha.1"
   },
   "repository": {
     "type": "git",

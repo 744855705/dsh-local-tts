@@ -3,7 +3,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     var module = { exports: {} };
     var exports = module.exports;
-    var __build = {"dsh":"0.2.3-alpha.3","builtAt":"2026-12-01T21:15:04.884Z"};
+    var __build = {"dsh":"0.3.0-alpha.1","builtAt":"2026-12-11T20:53:03.263Z"};
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 //#region \0rolldown/runtime.js
 var __defProp = Object.defineProperty;

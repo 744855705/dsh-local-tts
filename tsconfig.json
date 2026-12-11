@@ -35,6 +35,7 @@
     "tests",
     "scripts",
     "lib",
-    "client"
+    "client",
+    "src/client"
   ]
 }
