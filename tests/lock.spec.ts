@@ -10,11 +10,10 @@ describe('the shared runtime lock', () => {
     const path = join(dir, 'runtime.lock')
     try {
       await tools_write(path, JSON.stringify({ pid: process.pid, startedAt: Date.now(), purpose: 'build hip' }))
-      const controller = new AbortController()
       const started = Date.now()
-      const acquired = acquireLock(path, 'build hip', controller.signal, 60_000)
-      setTimeout(() => controller.abort(new Error('test stop')), 1_200)
-      await expect(acquired).rejects.toThrow(/waited/)
+      // The holder is this live process, so the lock is never taken over: the call has to wait out its
+      // deadline and then report the wait instead of starting a second build.
+      await expect(acquireLock(path, 'build hip', new AbortController().signal, 500)).rejects.toThrow(/waited/)
       expect(Date.now() - started).toBeGreaterThan(900)
     } finally {
       await rm(dir, { recursive: true, force: true })
